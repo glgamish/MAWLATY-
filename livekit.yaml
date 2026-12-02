@@ -2,31 +2,24 @@ port: 7880
 rtc:
   tcp_port: 7882
   udp_port: 7882
-  # UDP port range for WebRTC connections
-  port_range_start: 50000 
+  port_range_start: 50000
   port_range_end: 60000
+  use_external_ip: false
+  enable_loopback_candidate: true
+  # ⚠️ ضع عنوان IPv4 الخاص بجهازك هنا (استخدم أمر ipconfig لمعرفته)
+  node_ip: 192.168.1.9
 
 keys:
-  # These keys are used to generate access tokens for clients to connect
-  # Replace these with your own keys in production
-  darty-api-key: darty-api-secret
+  # Development key
+  darty-api-key: 8f3a2c9e4b7d1f6a5c8e2b9d4f7a1c6e3b8d5f2a9c4e7b1d6f3a8c5e2b9d4f7a
 
 redis:
   # Redis is optional but recommended for production
   # address: localhost:6379
-  # username: 
-  # password:
-  # db: 0
 
-# Logging configuration
 logging:
   level: info
 
-# TURN server configuration (optional)
 turn:
   enabled: true
-  # domain: # Your server's domain name if you have one
-  # tls_port: 5349 # TURN over TLS port
-  udp_port: 3478 # TURN over UDP port
-  # cert_file: # Path to SSL certificate if you have one
-  # key_file: # Path to SSL key if you have one 
+  udp_port: 3478

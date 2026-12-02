@@ -1,40 +1,45 @@
-// import Image from "next/image";
+"use client";
+
 import Link from "next/link";
-import { useState } from "react";
 
-export default function Home() {
+export default function LandingPage() {
   return (
-    <div className="grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20 font-[family-name:var(--font-geist-sans)]">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center">
-        <h1 className="text-4xl md:text-6xl font-bold">darty.live</h1>
-        <p className="text-lg mb-4">
-          Join random video chats with complete strangers. Click
-          &quot;Next&quot; to skip to someone new.
-        </p>
+    <main className="flex flex-col items-center justify-center min-h-screen bg-gray-900 text-white">
+      <h1 className="text-5xl font-extrabold mb-4 text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-600">
+        Mawlaty | مولاتي
+      </h1>
+      <p className="text-gray-400 mb-12 text-lg">منصة التواصل المرئي العشوائي</p>
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row mt-8">
-          <Link
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-blue-600 hover:bg-blue-700 text-white gap-2 font-medium text-lg h-14 px-8 w-64 sm:w-auto"
-            href="/chat"
-          >
-            Start Video Chat
-          </Link>
-        </div>
+      <div className="flex flex-col md:flex-row gap-6 w-full max-w-4xl px-4">
+        
+        {/* بوابة الزبائن */}
+        <Link href="/client" className="flex-1 group">
+          <div className="h-full bg-gray-800 p-8 rounded-2xl border border-gray-700 hover:border-blue-500 transition-all shadow-lg hover:shadow-blue-500/20 flex flex-col items-center text-center">
+            <span className="text-5xl mb-4 group-hover:scale-110 transition-transform">🎮</span>
+            <h2 className="text-2xl font-bold mb-2">دخول الزبائن</h2>
+            <p className="text-gray-400 text-sm">ابحث عن شريك، أجرِ مكالمات، وأرسل هدايا.</p>
+          </div>
+        </Link>
 
-        <div className="mt-12 text-center">
-          <h2 className="text-2xl font-semibold mb-4">How it works</h2>
-          <ol className="list-decimal text-left max-w-md mx-auto space-y-4 text-lg">
-            <li>Click the "Start Video Chat" button</li>
-            <li>Allow camera and microphone permissions</li>
-            <li>Wait to be matched with a random person</li>
-            <li>Start chatting!</li>
-          </ol>
-        </div>
-      </main>
+        {/* بوابة المضيفات */}
+        <Link href="/host" className="flex-1 group">
+          <div className="h-full bg-gray-800 p-8 rounded-2xl border border-gray-700 hover:border-pink-500 transition-all shadow-lg hover:shadow-pink-500/20 flex flex-col items-center text-center">
+            <span className="text-5xl mb-4 group-hover:scale-110 transition-transform">🎙️</span>
+            <h2 className="text-2xl font-bold mb-2">بوابة المضيفات</h2>
+            <p className="text-gray-400 text-sm">انضمي كعاملة، استقبلي المكالمات، وحققي الأرباح.</p>
+          </div>
+        </Link>
 
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center text-sm text-gray-500">
-        <p>© 2023 darty.live - Random Video Chat</p>
-      </footer>
-    </div>
+        {/* بوابة الإدارة */}
+        <Link href="/admin" className="flex-1 group">
+          <div className="h-full bg-gray-800 p-8 rounded-2xl border border-gray-700 hover:border-green-500 transition-all shadow-lg hover:shadow-green-500/20 flex flex-col items-center text-center">
+            <span className="text-5xl mb-4 group-hover:scale-110 transition-transform">🛡️</span>
+            <h2 className="text-2xl font-bold mb-2">لوحة الإدارة</h2>
+            <p className="text-gray-400 text-sm">تقييم المضيفات الجديدات وإدارة المنصة.</p>
+          </div>
+        </Link>
+
+      </div>
+    </main>
   );
 }

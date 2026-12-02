@@ -1,39 +1,42 @@
 {
-  "name": "darty.live",
+  "name": "mawlaty",
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --turbopack",
-    "build": "DISABLE_ESLINT_PLUGIN=true next build",
-    "build:no-lint": "DISABLE_ESLINT_PLUGIN=true NODE_OPTIONS=--max-old-space-size=4096 next build --no-lint",
-    "build:railway": "DISABLE_ESLINT_PLUGIN=true NODE_OPTIONS=--max-old-space-size=4096 NEXT_IGNORE_TYPE_CHECK=true next build --no-lint",
+    "dev": "next dev --turbo",
+    "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "lint:fix": "next lint --fix",
-    "deploy:frontend": "pnpm install && pnpm build:railway && pnpm start",
-    "deploy:server": "cd server && pnpm install && pnpm build && pnpm start",
-    "deploy": "pnpm deploy:frontend",
-    "dev:livekit": "livekit-server --config livekit.yaml",
+    "dev:livekit": "livekit-server --config livekit.yaml --bind 0.0.0.0",
     "dev:server": "cd server && pnpm dev",
     "dev:all": "concurrently \"pnpm dev:livekit\" \"pnpm dev:server\" \"pnpm dev\""
   },
   "dependencies": {
-    "livekit-client": "^2.11.3",
+    "@livekit/components-react": "^2.9.24",
+    "@supabase/supabase-js": "^2.118.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.5.0",
+    "express": "^4.21.2",
+    "livekit-client": "^2.20.1",
+    "livekit-server-sdk": "^1.2.7",
     "next": "15.3.1",
-    "next-auth": "^4.24.11",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "uuid": "^9.0.1"
   },
   "devDependencies": {
-    "@eslint/eslintrc": "^3",
-    "@tailwindcss/postcss": "^4",
+    "@types/cors": "^2.8.17",
+    "@types/express": "^4.17.21",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/uuid": "^9.0.8",
+    "autoprefixer": "^10.4.19",
     "concurrently": "^9.1.2",
-    "eslint": "^9",
-    "eslint-config-next": "15.3.1",
-    "tailwindcss": "^4",
-    "typescript": "^5"
+    "postcss": "^8.4.38",
+    "tailwindcss": "^3.4.3",
+    "ts-node": "^10.9.2",
+    "ts-node-dev": "^2.0.0",
+    "typescript": "^5.8.3"
   }
 }
