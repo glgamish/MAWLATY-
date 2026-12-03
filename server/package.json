@@ -1,11 +1,12 @@
 {
- "name": "mawlaty-server",
+  "name": "mawlaty-server",
   "version": "1.0.0",
-  "description": "Backend server for Darty.live",
-  "main": "src/index.ts",
+  "description": "Backend server for Mawlaty",
+  "main": "dist/index.js",
   "scripts": {
     "dev": "ts-node-dev --respawn src/index.ts",
-    "start": "ts-node src/index.ts"
+    "build": "tsc",
+    "start": "node dist/index.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",
