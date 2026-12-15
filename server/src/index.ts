@@ -13,9 +13,17 @@ const PORT = Number(process.env.PORT) || 3001;
 
 const corsOptions = {
   origin: function (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) {
-    if (!origin || origin.includes('localhost') || origin.includes('127.0.0.1') || origin.includes('192.168.') || origin.includes('ngrok-free')) {
+    if (
+      !origin ||
+      origin.includes('localhost') ||
+      origin.includes('127.0.0.1') ||
+      origin.includes('192.168.') ||
+      origin.includes('ngrok-free') ||
+      origin.includes('vercel.app')
+    ) {
       callback(null, true);
     } else {
+      console.log(`CORS blocked request from: ${origin}`);
       callback(new Error('Not allowed by CORS'));
     }
   },
