@@ -145,7 +145,7 @@ export default function HostPortal() {
       }
     };
     connectToRoom();
-    return () => disconnect();
+    return () => { disconnect(); };
   }, [token, livekitUrl, connect, disconnect, room]);
 
   useEffect(() => {

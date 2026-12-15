@@ -1,5 +1,5 @@
-import type {config} from "tailwwindcss";
-const config: config = {
+import type {Config} from "tailwindcss";
+const config: Config = {
     content: [
         "./src/**/*.{js,ts,jsx,tsx}",
     ],

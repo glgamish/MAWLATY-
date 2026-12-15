@@ -157,7 +157,7 @@ export default function ClientPortal() {
       }
     };
     connectToRoom();
-    return () => disconnect();
+    return () => { disconnect(); };
   }, [token, livekitUrl, connect, disconnect, room]);
 
   useEffect(() => {

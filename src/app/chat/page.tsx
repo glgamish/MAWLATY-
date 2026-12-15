@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
 import { Room } from "livekit-client";
-import { joinRoom } from "@/utils/livekit";
 import VideoChat from "@/components/VideoChat";
 import VideoControls from "@/components/VideoControls";
 import WaitingRoom from "@/components/WaitingRoom";
@@ -159,8 +158,8 @@ export default function ChatPage() {
 
         {status === "chatting" && (
           <>
-            <VideoChat room={room} />
-            <VideoControls room={room} onLeave={handleLeave} />
+           <VideoChat room={room} onLeave={handleLeave} />
+           <VideoControls room={room} onLeave={handleLeave} />
 
             <button
               onClick={handleFindNew}
