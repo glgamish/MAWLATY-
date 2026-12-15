@@ -52,3 +52,8 @@ android/capacitor-cordova-android-plugins/
 .env.local
 server/.env
 server/.next/
+# Backup folders
+android-SAFE-BACKUP/
+
+# Backup folders
+android-SAFE-BACKUP/

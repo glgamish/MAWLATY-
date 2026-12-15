@@ -113,7 +113,7 @@ Environment variables for the matching server:
 ```
 LIVEKIT_URL=ws://localhost:7880
 LIVEKIT_API_KEY=darty-api-key
-LIVEKIT_API_SECRET=darty-api-secret
+LIVEKIT_API_SECRET=<your-livekit-api-secret>
 PORT=3001
 ```
 

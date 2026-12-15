@@ -4,7 +4,10 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 const API_KEY = process.env.LIVEKIT_API_KEY || 'darty-api-key';
-const API_SECRET = process.env.LIVEKIT_API_SECRET || 'darty-api-secret';
+const API_SECRET = process.env.LIVEKIT_API_SECRET;
+if (!API_SECRET) {
+  throw new Error('LIVEKIT_API_SECRET is required but not set in environment');
+}
 
 export function generateToken(roomName: string, identity: string): string {
   const at = new AccessToken(API_KEY, API_SECRET, {
