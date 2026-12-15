@@ -39,3 +39,16 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+# Android / Capacitor (can be regenerated)
+android/
+node_modules/
+server/node_modules/
+android/node_modules/
+.next/
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/
+.env
+.env.local
+server/.env
