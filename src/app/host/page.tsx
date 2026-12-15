@@ -37,6 +37,9 @@ export default function HostPortal() {
   const room = useMemo(() => new Room(), []);
   const { connect, disconnect } = useSequentialRoomConnectDisconnect(room);
 
+  // 🔹 جلب رابط السحابة من ملف .env.local
+  const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
+
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
@@ -98,9 +101,7 @@ export default function HostPortal() {
     if (isWaiting && session?.user?.id) {
       interval = setInterval(async () => {
         try {
-          const res = await fetch(`/api/status/${session.user.id}`, {
-            headers: { "ngrok-skip-browser-warning": "true" }
-          });
+          const res = await fetch(`${API_URL}/api/status/${session.user.id}`);
           const data = await res.json();
           if (data.matched) {
             setToken(data.token); setRoomName(data.roomName); setLivekitUrl(data.url); setIsWaiting(false);
@@ -110,7 +111,7 @@ export default function HostPortal() {
       }, 3000);
     }
     return () => clearInterval(interval);
-  }, [isWaiting, session]);
+  }, [isWaiting, session, API_URL]);
 
   useEffect(() => {
     let walletInterval: NodeJS.Timeout;
@@ -197,12 +198,9 @@ export default function HostPortal() {
     if (!session?.user?.id) return;
     setIsSubmitting(true);
     try {
-      const res = await fetch(`/api/onboard`, {
+      const res = await fetch(`${API_URL}/api/onboard`, {
         method: "POST", 
-        headers: { 
-          "Content-Type": "application/json",
-          "ngrok-skip-browser-warning": "true"
-        }, 
+        headers: { "Content-Type": "application/json" }, 
         body: JSON.stringify({ userId: session.user.id }),
       });
       if (res.ok) { alert("تم إرسال طلبك للإدارة بنجاح!"); fetchWallet(session.user.id); }
@@ -213,12 +211,9 @@ export default function HostPortal() {
     if (!session?.user?.id) return;
     setIsMatching(true);
     try {
-      const res = await fetch(`/api/match`, {
+      const res = await fetch(`${API_URL}/api/match`, {
         method: "POST", 
-        headers: { 
-          "Content-Type": "application/json",
-          "ngrok-skip-browser-warning": "true"
-        }, 
+        headers: { "Content-Type": "application/json" }, 
         body: JSON.stringify({ userId: session.user.id }), 
       });
       if (!res.ok) throw new Error("Failed to match");
@@ -234,12 +229,9 @@ export default function HostPortal() {
 
   const cancelWaiting = async () => {
     if (session?.user?.id) {
-      await fetch(`/api/cancel`, {
+      await fetch(`${API_URL}/api/cancel`, {
         method: "POST", 
-        headers: { 
-          "Content-Type": "application/json",
-          "ngrok-skip-browser-warning": "true"
-        }, 
+        headers: { "Content-Type": "application/json" }, 
         body: JSON.stringify({ userId: session.user.id }),
       });
     }
@@ -249,12 +241,9 @@ export default function HostPortal() {
   const handleDisconnect = async () => {
     if (roomName) {
       try {
-        await fetch(`/api/leave`, {
+        await fetch(`${API_URL}/api/leave`, {
           method: "POST", 
-          headers: { 
-            "Content-Type": "application/json",
-            "ngrok-skip-browser-warning": "true"
-          }, 
+          headers: { "Content-Type": "application/json" }, 
           body: JSON.stringify({ roomName }),
         });
         if (session?.user?.id) fetchWallet(session.user.id);

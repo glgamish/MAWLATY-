@@ -34,6 +34,9 @@ export default function ClientPortal() {
   const room = useMemo(() => new Room(), []);
   const { connect, disconnect } = useSequentialRoomConnectDisconnect(room);
 
+  // 🔹 جلب رابط السحابة من ملف .env.local
+  const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
+
   const playGiftSound = () => {
     try {
       const AudioContext = window.AudioContext || (window as any).webkitAudioContext;
@@ -118,9 +121,7 @@ export default function ClientPortal() {
     if (isWaiting && session?.user?.id) {
       interval = setInterval(async () => {
         try {
-          const res = await fetch(`/api/status/${session.user.id}`, {
-            headers: { "ngrok-skip-browser-warning": "true" }
-          });
+          const res = await fetch(`${API_URL}/api/status/${session.user.id}`);
           const data = await res.json();
           if (data.matched) {
             setToken(data.token); setRoomName(data.roomName); setLivekitUrl(data.url); setIsWaiting(false);
@@ -130,7 +131,7 @@ export default function ClientPortal() {
       }, 3000);
     }
     return () => clearInterval(interval);
-  }, [isWaiting, session]);
+  }, [isWaiting, session, API_URL]);
 
   useEffect(() => {
     if (!token || !livekitUrl) return;
@@ -211,12 +212,9 @@ export default function ClientPortal() {
     if (!session?.user?.id) return;
     setIsMatching(true);
     try {
-      const res = await fetch(`/api/match`, {
+      const res = await fetch(`${API_URL}/api/match`, {
         method: "POST", 
-        headers: { 
-          "Content-Type": "application/json",
-          "ngrok-skip-browser-warning": "true"
-        }, 
+        headers: { "Content-Type": "application/json" }, 
         body: JSON.stringify({ userId: session.user.id }), 
       });
       const data = await res.json();
@@ -232,12 +230,9 @@ export default function ClientPortal() {
 
   const cancelWaiting = async () => {
     if (session?.user?.id) {
-      await fetch(`/api/cancel`, {
+      await fetch(`${API_URL}/api/cancel`, {
         method: "POST", 
-        headers: { 
-          "Content-Type": "application/json",
-          "ngrok-skip-browser-warning": "true"
-        }, 
+        headers: { "Content-Type": "application/json" }, 
         body: JSON.stringify({ userId: session.user.id }),
       });
     }
@@ -248,12 +243,9 @@ export default function ClientPortal() {
     if (!roomName || !session?.user?.id) return;
     playGiftSound();
     try {
-      const res = await fetch(`/api/gift`, {
+      const res = await fetch(`${API_URL}/api/gift`, {
         method: "POST", 
-        headers: { 
-          "Content-Type": "application/json",
-          "ngrok-skip-browser-warning": "true"
-        }, 
+        headers: { "Content-Type": "application/json" }, 
         body: JSON.stringify({ roomName, giftId, costCoins: cost, senderId: session.user.id }),
       });
       const data = await res.json();
@@ -268,12 +260,9 @@ export default function ClientPortal() {
   const handleDisconnect = async () => {
     if (roomName) {
       try {
-        await fetch(`/api/leave`, {
+        await fetch(`${API_URL}/api/leave`, {
           method: "POST", 
-          headers: { 
-            "Content-Type": "application/json",
-            "ngrok-skip-browser-warning": "true"
-          }, 
+          headers: { "Content-Type": "application/json" }, 
           body: JSON.stringify({ roomName }),
         });
         if (session?.user?.id) fetchWallet(session.user.id);
