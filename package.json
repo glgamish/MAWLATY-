@@ -19,7 +19,7 @@
     "@livekit/components-react": "^2.9.24",
     "@supabase/supabase-js": "^2.118.0",
     "livekit-client": "^2.20.1",
-    "next": "15.3.1",
+    "next": "15.3.6",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "uuid": "^9.0.1"
