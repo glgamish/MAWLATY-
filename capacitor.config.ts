@@ -5,8 +5,8 @@ const config: CapacitorConfig = {
   appName: 'Mawlaty',
   webDir: 'public',
   server: {
-    url: 'http://192.168.1.9:3000', // 🔹 رابط جهازك المحلي (سنغيره لاحقاً إلى Vercel)
-    cleartext: true // 🔹 مهم جداً للسماح باتصالات HTTP
+    url: 'https://mawlaty.vercel.app',
+    cleartext: false
   }
 };
 
