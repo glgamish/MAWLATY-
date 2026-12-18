@@ -631,10 +631,27 @@ export default function ClientPortal() {
             </span>
           </div>
           <iframe
-            src={overlayUrl}
-            className="flex-1 w-full border-0 bg-gray-900"
-            allow="camera; microphone"
-          />
+  src={overlayUrl}
+  className="flex-1 w-full border-0 bg-gray-900"
+  allow="camera; microphone"
+  onLoad={(e) => {
+    try {
+      const doc = e.currentTarget.contentDocument;
+      if (!doc) return;
+      doc.querySelectorAll("a, button").forEach((el) => {
+        const t = (el.textContent || "").trim();
+        if (
+          t.includes("اغلاق") ||
+          t.includes("العودة") ||
+          t.includes("رجوع") ||
+          t === "عودة"
+        ) {
+          (el as HTMLElement).style.display = "none";
+        }
+      });
+    } catch {}
+  }}
+        />
         </div>
       )}
     </main>
