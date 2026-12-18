@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect, useMemo, useRef } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Room, RoomEvent, Track, RemoteTrack } from "livekit-client";
 import { useSequentialRoomConnectDisconnect } from "@livekit/components-react";
@@ -34,6 +33,9 @@ export default function HostPortal() {
   // حجم الشاشات: false = شاشة الزبون كبيرة (الافتراضي)، true = شاشتي كبيرة
   const [isLocalMain, setIsLocalMain] = useState(false);
 
+  // نافذة داخلية للملف/الشحن/الأصدقاء فوق المكالمة (لا تقطع الاتصال)
+  const [overlayUrl, setOverlayUrl] = useState<string | null>(null);
+
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
 
@@ -60,6 +62,17 @@ export default function HostPortal() {
     });
     return () => subscription.unsubscribe();
   }, []);
+
+  // دعم زر الرجوع في الهاتف لإغلاق نافذة الملف/الشحن/الأصدقاء
+  useEffect(() => {
+    if (!overlayUrl) return;
+    window.history.pushState({ overlay: true }, "");
+    const onPop = () => setOverlayUrl(null);
+    window.addEventListener("popstate", onPop);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+    };
+  }, [overlayUrl]);
 
   const fetchWallet = async (userId: string) => {
     const { data } = await supabase
@@ -318,6 +331,7 @@ export default function HostPortal() {
     setPartnerProfile(null);
     setFriendStatus("none");
     setIsLocalMain(false);
+    setOverlayUrl(null);
   };
 
   if (isAuthLoading) {
@@ -446,30 +460,30 @@ export default function HostPortal() {
                 {wallet?.total_earned_coins || 0} 💰
               </span>
             </div>
-            <Link
-              href="/store"
-              target="_blank"
+            <button
+              type="button"
+              onClick={() => setOverlayUrl("/store")}
               className="text-xs md:text-sm bg-yellow-600 px-3 py-2 rounded hover:bg-yellow-700 transition-colors font-bold text-black shadow-lg"
             >
               شحن 🛒
-            </Link>
+            </button>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 md:gap-4">
-            <Link
-              href="/friends"
-              target="_blank"
+            <button
+              type="button"
+              onClick={() => setOverlayUrl("/friends")}
               className="text-xs md:text-sm bg-green-600 px-3 py-2 rounded hover:bg-green-700 transition-colors"
             >
               الأصدقاء 👥
-            </Link>
-            <Link
-              href="/profile"
-              target="_blank"
+            </button>
+            <button
+              type="button"
+              onClick={() => setOverlayUrl("/profile")}
               className="text-xs md:text-sm bg-pink-600 px-3 py-2 rounded hover:bg-pink-700"
             >
               الملف
-            </Link>
+            </button>
             <button
               onClick={() => {
                 handleDisconnect();
@@ -613,6 +627,33 @@ export default function HostPortal() {
             >
               إنهاء المكالمة
             </button>
+          </div>
+        )}
+
+        {/* نافذة الملف/الشحن/الأصدقاء فوق المكالمة */}
+        {overlayUrl && (
+          <div className="fixed inset-0 z-[100] bg-gray-900 flex flex-col">
+            <div className="bg-gray-800 p-3 flex items-center justify-between border-b border-gray-700 shadow">
+              <button
+                type="button"
+                onClick={() => window.history.back()}
+                className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg font-bold"
+              >
+                ← رجوع للمكالمة
+              </button>
+              <span className="text-sm text-gray-300 font-bold">
+                {overlayUrl === "/store"
+                  ? "الشحن"
+                  : overlayUrl === "/profile"
+                  ? "الملف الشخصي"
+                  : "الأصدقاء"}
+              </span>
+            </div>
+            <iframe
+              src={overlayUrl}
+              className="flex-1 w-full border-0 bg-gray-900"
+              allow="camera; microphone"
+            />
           </div>
         )}
       </main>
