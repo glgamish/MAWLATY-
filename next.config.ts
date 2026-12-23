@@ -5,8 +5,20 @@ const nextConfig: NextConfig = {
     ignoreDuringBuilds: true,
   },
   typescript: {
-    // يتجاوز فحص الأنواع أثناء بناء Next.js على Vercel
     ignoreBuildErrors: true,
+  },
+  // لا تحزم مكتبة human على الخادم (تُستخدم فقط في المتصفح)
+  serverExternalPackages: ["@vladmandic/human"],
+  webpack: (config, { webpack, isServer }) => {
+    if (isServer) {
+      // تجاهل tfjs-node الذي لا نحتاجه على الخادم
+      config.plugins.push(
+        new webpack.IgnorePlugin({
+          resourceRegExp: /^@tensorflow\/tfjs-node$/,
+        })
+      );
+    }
+    return config;
   },
 };
 
