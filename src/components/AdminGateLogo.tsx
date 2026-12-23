@@ -1,17 +1,21 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../utils/supabaseClient";
 
 interface Props {
-  text: string;
+  text?: string;
   colorClass?: string;
+  className?: string;
+  children?: ReactNode;
 }
 
 export default function AdminGateLogo({
   text,
   colorClass = "text-white",
+  className = "mb-8 text-center",
+  children,
 }: Props) {
   const router = useRouter();
   const pressTimer = useRef<NodeJS.Timeout | null>(null);
@@ -88,14 +92,22 @@ export default function AdminGateLogo({
         onPointerLeave={cancelPress}
         onPointerCancel={cancelPress}
         onContextMenu={(e) => e.preventDefault()}
-        className="select-none cursor-pointer mb-8 text-center"
+        className={`select-none cursor-pointer ${className}`}
       >
-        <h1 className={`text-2xl md:text-3xl font-bold ${colorClass}`}>{text}</h1>
+        {children ? (
+          children
+        ) : (
+          <h1
+            className={`text-2xl sm:text-3xl md:text-4xl font-bold px-3 leading-tight break-words ${colorClass}`}
+          >
+            {text}
+          </h1>
+        )}
       </div>
 
       {gateOpen && (
         <div className="fixed inset-0 z-[300] bg-black/80 flex items-center justify-center p-4">
-          <div className="bg-gray-800 rounded-xl p-6 w-full max-w-sm border border-gray-600">
+          <div className="bg-gray-800 rounded-xl p-6 w-full max-w-sm border border-gray-600 shadow-2xl">
             <h2 className="text-lg font-bold mb-4 text-red-400 text-center">
               بوابة دخول الإدارة
             </h2>
@@ -104,7 +116,7 @@ export default function AdminGateLogo({
               placeholder="رمز الدخول السري"
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              className="w-full p-3 rounded bg-gray-700 text-white mb-4"
+              className="w-full p-3 rounded bg-gray-700 text-white mb-4 outline-none focus:ring-2 focus:ring-red-500"
             />
             {error && <p className="text-red-400 text-sm mb-2">{error}</p>}
             <div className="flex gap-2">
@@ -133,7 +145,7 @@ export default function AdminGateLogo({
 
       {adminMode && (
         <div className="fixed inset-0 z-[300] bg-black/80 flex items-center justify-center p-4">
-          <div className="bg-gray-800 rounded-xl p-6 w-full max-w-sm border border-gray-600">
+          <div className="bg-gray-800 rounded-xl p-6 w-full max-w-sm border border-gray-600 shadow-2xl">
             <h2 className="text-lg font-bold mb-4 text-red-400 text-center">
               دخول الإدارة والمشرفين
             </h2>
@@ -144,7 +156,7 @@ export default function AdminGateLogo({
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="p-3 rounded bg-gray-700 text-white"
+                className="p-3 rounded bg-gray-700 text-white outline-none focus:ring-2 focus:ring-red-500"
               />
               <input
                 type="password"
@@ -152,7 +164,7 @@ export default function AdminGateLogo({
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="p-3 rounded bg-gray-700 text-white"
+                className="p-3 rounded bg-gray-700 text-white outline-none focus:ring-2 focus:ring-red-500"
               />
               {error && <p className="text-red-400 text-sm">{error}</p>}
               <button
