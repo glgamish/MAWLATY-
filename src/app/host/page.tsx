@@ -380,6 +380,16 @@ export default function HostPortal() {
   if (!session) {
     return (
       <main className="flex flex-col items-center justify-center min-h-screen bg-gray-900 text-white p-4">
+        <div className="w-full max-w-sm flex justify-start mb-4">
+          <button
+            type="button"
+            onClick={() => router.push("/")}
+            className="text-sm bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded-lg font-bold"
+          >
+            ← رجوع لاختيار البوابة
+          </button>
+        </div>
+
         <AdminGateLogo
           text={`Mawlaty | مولاتي - ${isLogin ? "تسجيل الدخول" : "إنشاء حساب"}`}
           colorClass="text-pink-400"
