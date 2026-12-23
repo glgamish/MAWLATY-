@@ -10,11 +10,15 @@ export default function StorePage() {
   const [wallet, setWallet] = useState<any>(null);
   const [isProcessing, setIsProcessing] = useState(false);
 
-  // 🔹 تم حذف API_URL هنا
+  const isEmbedded =
+    typeof window !== "undefined" && window.self !== window.top;
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!session) { router.push("/client"); return; }
+      if (!session) {
+        router.push("/client");
+        return;
+      }
       setSession(session);
       fetchWallet(session.user.id);
     });
@@ -30,12 +34,11 @@ export default function StorePage() {
     setIsProcessing(true);
 
     try {
-      // 🔹 تم تغيير الرابط هنا
       const res = await fetch(`/api/topup`, {
         method: "POST",
-        headers: { 
+        headers: {
           "Content-Type": "application/json",
-          "ngrok-skip-browser-warning": "true"
+          "ngrok-skip-browser-warning": "true",
         },
         body: JSON.stringify({ userId: session.user.id, amountUsd, coins }),
       });
@@ -54,7 +57,13 @@ export default function StorePage() {
     }
   };
 
-  if (!session || !wallet) return <div className="flex items-center justify-center min-h-screen bg-gray-900 text-white">جاري التحميل...</div>;
+  if (!session || !wallet) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-gray-900 text-white">
+        جاري التحميل...
+      </div>
+    );
+  }
 
   const packages = [
     { usd: 1, coins: 100, popular: false },
@@ -67,7 +76,6 @@ export default function StorePage() {
   return (
     <main className="flex flex-col items-center min-h-screen bg-gray-900 text-white p-4 md:p-8">
       <div className="w-full max-w-4xl">
-        
         <div className="flex flex-col md:flex-row justify-between items-center mb-8 bg-gray-800 p-4 rounded-xl shadow-lg border border-gray-700 gap-4">
           <h1 className="text-xl md:text-2xl font-bold text-yellow-400">🛒 متجر العملات</h1>
           <div className="flex flex-col md:flex-row gap-3 md:gap-4 items-center w-full md:w-auto">
@@ -75,21 +83,25 @@ export default function StorePage() {
               <span className="text-sm text-gray-400">رصيدك: </span>
               <span className="font-bold text-yellow-400">{wallet.balance_coins} 🪙</span>
             </div>
-            <button 
-              onClick={() => window.close()} 
-              className="w-full md:w-auto text-sm bg-red-600 px-4 py-2 rounded hover:bg-red-700 transition-colors font-bold"
-            >
-              إغلاق والعودة للمكالمة ✖
-            </button>
+            {!isEmbedded && (
+              <button
+                onClick={() => router.back()}
+                className="w-full md:w-auto text-sm bg-red-600 px-4 py-2 rounded hover:bg-red-700 transition-colors font-bold"
+              >
+                رجوع ✖
+              </button>
+            )}
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
           {packages.map((pkg, index) => (
-            <div 
-              key={index} 
+            <div
+              key={index}
               className={`bg-gray-800 rounded-2xl p-6 flex flex-col items-center border-2 transition-transform hover:scale-105 ${
-                pkg.popular ? 'border-yellow-500 shadow-[0_0_15px_rgba(234,179,8,0.3)]' : 'border-gray-700'
+                pkg.popular
+                  ? "border-yellow-500 shadow-[0_0_15px_rgba(234,179,8,0.3)]"
+                  : "border-gray-700"
               }`}
             >
               {pkg.popular && (
@@ -100,7 +112,7 @@ export default function StorePage() {
               <span className="text-5xl mb-4">🪙</span>
               <h2 className="text-2xl font-bold text-yellow-400 mb-2">{pkg.coins} عملة</h2>
               <p className="text-gray-400 mb-6">${pkg.usd} دولار</p>
-              <button 
+              <button
                 onClick={() => handleBuy(pkg.usd, pkg.coins)}
                 disabled={isProcessing}
                 className="w-full py-3 bg-blue-600 rounded-lg font-bold hover:bg-blue-700 transition-colors disabled:opacity-50"

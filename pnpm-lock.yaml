@@ -23,6 +23,9 @@ importers:
       '@supabase/supabase-js':
         specifier: ^2.118.0
         version: 2.120.0
+      '@vladmandic/human':
+        specifier: ^3.3.6
+        version: 3.3.6
       livekit-client:
         specifier: ^2.20.1
         version: 2.26.3(@types/dom-mediacapture-record@1.0.22)
@@ -726,6 +729,10 @@ packages:
     resolution: {integrity: sha512-DpLMlAqlrk4zBVK3DiDjwKD0oq7pZNy+8BiIBRuByqb6dm5jsdoLMhIiyh/xR7+WejaW/1Ui+XgbgMNa4+zWJg==}
     cpu: [x64]
     os: [win32]
+
+  '@vladmandic/human@3.3.6':
+    resolution: {integrity: sha512-Nr5mPfq1gQ+uKeXY5uM3Fj8UxvF5CEh2s6txM5wRThqaW0mF9huooOuZSrT8hhGho0hGaXLFdAwfD/2+teCv6A==}
+    engines: {node: '>=14.0.0'}
 
   '@xmldom/xmldom@0.9.12':
     resolution: {integrity: sha512-5AXjrcMClTryPe9LgZrygpB1lj7s0S9E0+W+AHaVKAVyHanafK86iPSvG5xHVSp/jC+VH1UXu0TAEmY279xH7A==}
@@ -2960,6 +2967,8 @@ snapshots:
 
   '@unrs/resolver-binding-win32-x64-msvc@1.13.0':
     optional: true
+
+  '@vladmandic/human@3.3.6': {}
 
   '@xmldom/xmldom@0.9.12': {}
 

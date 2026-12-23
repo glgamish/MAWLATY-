@@ -18,6 +18,7 @@
     "@capacitor/core": "^9.1.1",
     "@livekit/components-react": "^2.9.24",
     "@supabase/supabase-js": "^2.118.0",
+    "@vladmandic/human": "^3.3.6",
     "livekit-client": "^2.20.1",
     "next": "15.3.6",
     "react": "^19.0.0",

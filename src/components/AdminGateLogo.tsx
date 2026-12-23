@@ -1,0 +1,181 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { supabase } from "../utils/supabaseClient";
+
+interface Props {
+  text: string;
+  colorClass?: string;
+}
+
+export default function AdminGateLogo({
+  text,
+  colorClass = "text-white",
+}: Props) {
+  const router = useRouter();
+  const pressTimer = useRef<NodeJS.Timeout | null>(null);
+
+  const [gateOpen, setGateOpen] = useState(false);
+  const [adminMode, setAdminMode] = useState(false);
+  const [code, setCode] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const startPress = () => {
+    pressTimer.current = setTimeout(() => {
+      setGateOpen(true);
+      setAdminMode(false);
+      setCode("");
+      setError("");
+    }, 2500);
+  };
+
+  const cancelPress = () => {
+    if (pressTimer.current) clearTimeout(pressTimer.current);
+  };
+
+  const verifyCode = () => {
+    const secret =
+      process.env.NEXT_PUBLIC_ADMIN_GATE_CODE || "MawlatyAdmin2026!";
+    if (code.trim() === secret) {
+      setAdminMode(true);
+      setGateOpen(false);
+      setCode("");
+      setError("");
+    } else {
+      setError("رمز الدخول غير صحيح");
+    }
+  };
+
+  const handleAdminLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+    try {
+      const { data, error: authError } =
+        await supabase.auth.signInWithPassword({ email, password });
+      if (authError) throw authError;
+
+      const { data: wallet } = await supabase
+        .from("wallets")
+        .select("role")
+        .eq("user_id", data.user.id)
+        .maybeSingle();
+
+      const role = wallet?.role;
+      if (!["admin", "supervisor", "moderator"].includes(role)) {
+        await supabase.auth.signOut();
+        throw new Error("هذا الحساب لا يملك صلاحية دخول الإدارة");
+      }
+
+      setAdminMode(false);
+      router.push("/admin");
+    } catch (err: any) {
+      setError(err?.message || "فشل تسجيل الدخول");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <>
+      <div
+        onPointerDown={startPress}
+        onPointerUp={cancelPress}
+        onPointerLeave={cancelPress}
+        onPointerCancel={cancelPress}
+        onContextMenu={(e) => e.preventDefault()}
+        className="select-none cursor-pointer mb-8 text-center"
+      >
+        <h1 className={`text-2xl md:text-3xl font-bold ${colorClass}`}>{text}</h1>
+      </div>
+
+      {gateOpen && (
+        <div className="fixed inset-0 z-[300] bg-black/80 flex items-center justify-center p-4">
+          <div className="bg-gray-800 rounded-xl p-6 w-full max-w-sm border border-gray-600">
+            <h2 className="text-lg font-bold mb-4 text-red-400 text-center">
+              بوابة دخول الإدارة
+            </h2>
+            <input
+              type="password"
+              placeholder="رمز الدخول السري"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              className="w-full p-3 rounded bg-gray-700 text-white mb-4"
+            />
+            {error && <p className="text-red-400 text-sm mb-2">{error}</p>}
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={verifyCode}
+                className="flex-1 bg-red-600 hover:bg-red-700 py-2 rounded font-bold"
+              >
+                تحقق
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setGateOpen(false);
+                  setCode("");
+                  setError("");
+                }}
+                className="flex-1 bg-gray-600 hover:bg-gray-500 py-2 rounded font-bold"
+              >
+                إلغاء
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {adminMode && (
+        <div className="fixed inset-0 z-[300] bg-black/80 flex items-center justify-center p-4">
+          <div className="bg-gray-800 rounded-xl p-6 w-full max-w-sm border border-gray-600">
+            <h2 className="text-lg font-bold mb-4 text-red-400 text-center">
+              دخول الإدارة والمشرفين
+            </h2>
+            <form onSubmit={handleAdminLogin} className="flex flex-col gap-3">
+              <input
+                type="email"
+                placeholder="البريد الإلكتروني"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="p-3 rounded bg-gray-700 text-white"
+              />
+              <input
+                type="password"
+                placeholder="كلمة المرور"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="p-3 rounded bg-gray-700 text-white"
+              />
+              {error && <p className="text-red-400 text-sm">{error}</p>}
+              <button
+                type="submit"
+                disabled={loading}
+                className="p-3 bg-red-600 hover:bg-red-700 rounded font-bold disabled:opacity-50"
+              >
+                {loading ? "جاري الدخول..." : "دخول"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAdminMode(false);
+                  setError("");
+                }}
+                className="p-2 bg-gray-600 hover:bg-gray-500 rounded font-bold"
+              >
+                إلغاء
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

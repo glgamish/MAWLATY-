@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { Room, RoomEvent, Track, RemoteTrack } from "livekit-client";
 import { useSequentialRoomConnectDisconnect } from "@livekit/components-react";
 import { supabase } from "../../utils/supabaseClient";
+import AdminGateLogo from "../../components/AdminGateLogo";
+import HostFaceVerify from "../../components/HostFaceVerify";
 
 export default function HostPortal() {
   const router = useRouter();
@@ -32,6 +34,7 @@ export default function HostPortal() {
 
   const [isLocalMain, setIsLocalMain] = useState(false);
   const [overlayUrl, setOverlayUrl] = useState<string | null>(null);
+  const [showFaceVerify, setShowFaceVerify] = useState(false);
 
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
@@ -43,30 +46,30 @@ export default function HostPortal() {
 
   const hideOldOverlayButton = (doc: Document) => {
     const hide = () => {
-      const nodes = doc.querySelectorAll("a, button, [role='button'], div, span");
-      nodes.forEach((el) => {
-        const text = (el.textContent || "").replace(/\s+/g, " ").trim();
-        if (
-          text === "اغلاق و العودة" ||
-          text === "إغلاق و العودة" ||
-          text === "اغلاق والعودة" ||
-          text === "إغلاق والعودة" ||
-          text === "العودة" ||
-          text === "رجوع"
-        ) {
-          if (el.children.length <= 3) {
-            (el as HTMLElement).style.setProperty("display", "none", "important");
-          }
+      doc.querySelectorAll("a, button, [role='button'], div, span").forEach((el) => {
+        const text = (el.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
+        const isBack =
+          text.includes("اغلاق") ||
+          text.includes("إغلاق") ||
+          text.includes("العودة") ||
+          text.includes("رجوع") ||
+          text.includes("عودة") ||
+          text.includes("close") ||
+          text.includes("back");
+        if (isBack && el.children.length <= 4) {
+          (el as HTMLElement).style.setProperty("display", "none", "important");
         }
       });
     };
 
     hide();
     const obs = new MutationObserver(hide);
-    if (doc.body) {
-      obs.observe(doc.body, { childList: true, subtree: true });
-    }
-    [100, 300, 800, 1500, 3000].forEach((ms) => setTimeout(hide, ms));
+    if (doc.body) obs.observe(doc.body, { childList: true, subtree: true });
+    const timer = setInterval(hide, 400);
+    setTimeout(() => {
+      clearInterval(timer);
+      obs.disconnect();
+    }, 8000);
   };
 
   useEffect(() => {
@@ -94,13 +97,22 @@ export default function HostPortal() {
       .select("*")
       .eq("user_id", userId)
       .maybeSingle();
+
     if (data) {
       setWallet(data);
       if (data.role === "admin") {
         router.push("/admin");
         return;
       }
+    } else {
+      const { data: created } = await supabase
+        .from("wallets")
+        .insert([{ user_id: userId, balance_coins: 1000, role: "user" }])
+        .select()
+        .single();
+      if (created) setWallet(created);
     }
+
     setIsAuthLoading(false);
   };
 
@@ -368,9 +380,10 @@ export default function HostPortal() {
   if (!session) {
     return (
       <main className="flex flex-col items-center justify-center min-h-screen bg-gray-900 text-white p-4">
-        <h1 className="text-2xl md:text-3xl font-bold mb-8 text-pink-400 text-center">
-          Mawlaty | مولاتي - {isLogin ? "تسجيل الدخول" : "إنشاء حساب"}
-        </h1>
+        <AdminGateLogo
+          text={`Mawlaty | مولاتي - ${isLogin ? "تسجيل الدخول" : "إنشاء حساب"}`}
+          colorClass="text-pink-400"
+        />
         <form
           onSubmit={handleAuth}
           className="flex flex-col gap-4 w-full max-w-sm bg-gray-800 p-6 rounded-lg shadow-xl border border-pink-500/30"
@@ -421,12 +434,25 @@ export default function HostPortal() {
             انضمي إلى فريقنا، استقبلي مكالمات، وأربحي أموالاً حقيقية.
           </p>
           <button
-            onClick={handleApply}
+            onClick={() => setShowFaceVerify(true)}
             disabled={isSubmitting}
             className="w-full py-3 bg-pink-600 rounded-lg font-bold hover:bg-pink-700 disabled:opacity-50"
           >
-            {isSubmitting ? "جاري الإرسال..." : "تقديم طلب انضمام"}
+            {isSubmitting
+              ? "جاري الإرسال..."
+              : "التحقق من الوجه والتقديم كمضيفة"}
           </button>
+
+          {showFaceVerify && (
+            <HostFaceVerify
+              onCancel={() => setShowFaceVerify(false)}
+              onVerified={async () => {
+                setShowFaceVerify(false);
+                await handleApply();
+              }}
+            />
+          )}
+
           <button
             onClick={() => supabase.auth.signOut()}
             className="mt-4 text-sm text-gray-400 hover:text-white"
@@ -469,7 +495,10 @@ export default function HostPortal() {
           </div>
         )}
 
-        <div className="absolute top-0 left-0 w-full bg-gray-800 p-3 md:p-4 flex flex-wrap justify-between items-center shadow-lg z-10 border-b border-pink-500/20 gap-2">
+        <div
+          className="absolute top-0 left-0 w-full bg-gray-800 px-3 md:px-4 pb-3 md:pb-4 flex flex-wrap justify-between items-center shadow-lg z-10 border-b border-pink-500/20 gap-2"
+          style={{ paddingTop: "calc(0.75rem + env(safe-area-inset-top, 24px))" }}
+        >
           <div className="flex flex-wrap gap-3 md:gap-6 items-center">
             <div className="flex flex-col">
               <span className="text-xs text-gray-400">الرصيد</span>
@@ -519,7 +548,10 @@ export default function HostPortal() {
           </div>
         </div>
 
-        <h1 className="text-2xl md:text-3xl font-bold mb-8 mt-24 md:mt-20 text-pink-400">
+        <h1
+          className="text-2xl md:text-3xl font-bold mb-8 text-pink-400"
+          style={{ marginTop: "calc(6rem + env(safe-area-inset-top, 24px))" }}
+        >
           Mawlaty | مولاتي
         </h1>
 
@@ -651,7 +683,10 @@ export default function HostPortal() {
 
         {overlayUrl && (
           <div className="fixed inset-0 z-[100] bg-gray-900 flex flex-col">
-            <div className="bg-gray-800 p-3 flex items-center justify-between border-b border-gray-700 shadow">
+            <div
+              className="bg-gray-800 px-3 pb-3 flex items-center justify-between border-b border-gray-700 shadow"
+              style={{ paddingTop: "calc(0.75rem + env(safe-area-inset-top, 24px))" }}
+            >
               <button
                 type="button"
                 onClick={() => window.history.back()}
