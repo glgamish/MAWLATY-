@@ -30,10 +30,7 @@ export default function HostPortal() {
   const [partnerProfile, setPartnerProfile] = useState<any>(null);
   const [friendStatus, setFriendStatus] = useState<string>("none");
 
-  // حجم الشاشات: false = شاشة الزبون كبيرة (الافتراضي)، true = شاشتي كبيرة
   const [isLocalMain, setIsLocalMain] = useState(false);
-
-  // نافذة داخلية للملف/الشحن/الأصدقاء فوق المكالمة (لا تقطع الاتصال)
   const [overlayUrl, setOverlayUrl] = useState<string | null>(null);
 
   const localVideoRef = useRef<HTMLVideoElement>(null);
@@ -43,6 +40,34 @@ export default function HostPortal() {
   const { connect, disconnect } = useSequentialRoomConnectDisconnect(room);
 
   const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
+
+  const hideOldOverlayButton = (doc: Document) => {
+    const hide = () => {
+      const nodes = doc.querySelectorAll("a, button, [role='button'], div, span");
+      nodes.forEach((el) => {
+        const text = (el.textContent || "").replace(/\s+/g, " ").trim();
+        if (
+          text === "اغلاق و العودة" ||
+          text === "إغلاق و العودة" ||
+          text === "اغلاق والعودة" ||
+          text === "إغلاق والعودة" ||
+          text === "العودة" ||
+          text === "رجوع"
+        ) {
+          if (el.children.length <= 3) {
+            (el as HTMLElement).style.setProperty("display", "none", "important");
+          }
+        }
+      });
+    };
+
+    hide();
+    const obs = new MutationObserver(hide);
+    if (doc.body) {
+      obs.observe(doc.body, { childList: true, subtree: true });
+    }
+    [100, 300, 800, 1500, 3000].forEach((ms) => setTimeout(hide, ms));
+  };
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -62,17 +87,6 @@ export default function HostPortal() {
     });
     return () => subscription.unsubscribe();
   }, []);
-
-  // دعم زر الرجوع في الهاتف لإغلاق نافذة الملف/الشحن/الأصدقاء
-  useEffect(() => {
-    if (!overlayUrl) return;
-    window.history.pushState({ overlay: true }, "");
-    const onPop = () => setOverlayUrl(null);
-    window.addEventListener("popstate", onPop);
-    return () => {
-      window.removeEventListener("popstate", onPop);
-    };
-  }, [overlayUrl]);
 
   const fetchWallet = async (userId: string) => {
     const { data } = await supabase
@@ -235,6 +249,16 @@ export default function HostPortal() {
     };
   }, [room, session]);
 
+  useEffect(() => {
+    if (!overlayUrl) return;
+    window.history.pushState({ overlay: true }, "");
+    const onPop = () => setOverlayUrl(null);
+    window.addEventListener("popstate", onPop);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+    };
+  }, [overlayUrl]);
+
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError("");
@@ -331,7 +355,6 @@ export default function HostPortal() {
     setPartnerProfile(null);
     setFriendStatus("none");
     setIsLocalMain(false);
-    setOverlayUrl(null);
   };
 
   if (isAuthLoading) {
@@ -567,9 +590,7 @@ export default function HostPortal() {
               </div>
             )}
 
-            {/* شاشة الفيديو الرئيسية + الصورة المصغرة القابلة للتبديل */}
             <div className="relative w-full max-w-4xl h-[55vh] md:h-[65vh] bg-black rounded-xl overflow-hidden border border-gray-700 shadow-lg mt-12 md:mt-4">
-              {/* شاشة الزبون (الطرف الآخر) */}
               <div
                 onClick={() => setIsLocalMain(false)}
                 className={`absolute bg-black flex items-center justify-center overflow-hidden transition-all duration-200 cursor-pointer ${
@@ -589,7 +610,6 @@ export default function HostPortal() {
                 </span>
               </div>
 
-              {/* شاشتي */}
               <div
                 onClick={() => setIsLocalMain(true)}
                 className={`absolute bg-black flex items-center justify-center overflow-hidden transition-all duration-200 cursor-pointer ${
@@ -610,7 +630,6 @@ export default function HostPortal() {
                 </span>
               </div>
 
-              {/* زر تبديل سريع */}
               <button
                 type="button"
                 onClick={() => setIsLocalMain((prev) => !prev)}
@@ -630,7 +649,6 @@ export default function HostPortal() {
           </div>
         )}
 
-        {/* نافذة الملف/الشحن/الأصدقاء فوق المكالمة */}
         {overlayUrl && (
           <div className="fixed inset-0 z-[100] bg-gray-900 flex flex-col">
             <div className="bg-gray-800 p-3 flex items-center justify-between border-b border-gray-700 shadow">
@@ -650,27 +668,16 @@ export default function HostPortal() {
               </span>
             </div>
             <iframe
-  src={overlayUrl}
-  className="flex-1 w-full border-0 bg-gray-900"
-  allow="camera; microphone"
-  onLoad={(e) => {
-    try {
-      const doc = e.currentTarget.contentDocument;
-      if (!doc) return;
-      doc.querySelectorAll("a, button").forEach((el) => {
-        const t = (el.textContent || "").trim();
-        if (
-          t.includes("اغلاق") ||
-          t.includes("العودة") ||
-          t.includes("رجوع") ||
-          t === "عودة"
-        ) {
-          (el as HTMLElement).style.display = "none";
-        }
-      });
-    } catch {}
-  }}
-/>
+              src={overlayUrl}
+              className="flex-1 w-full border-0 bg-gray-900"
+              allow="camera; microphone"
+              onLoad={(e) => {
+                try {
+                  const doc = e.currentTarget.contentDocument;
+                  if (doc) hideOldOverlayButton(doc);
+                } catch {}
+              }}
+            />
           </div>
         )}
       </main>
