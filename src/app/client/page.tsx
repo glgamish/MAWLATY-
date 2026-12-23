@@ -41,20 +41,25 @@ export default function ClientPortal() {
 
   const hideOldOverlayButton = (doc: Document) => {
     const hide = () => {
-      doc.querySelectorAll("a, button, [role='button'], div, span").forEach((el) => {
-        const text = (el.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
-        const isBack =
-          text.includes("اغلاق") ||
-          text.includes("إغلاق") ||
-          text.includes("العودة") ||
-          text.includes("رجوع") ||
-          text.includes("عودة") ||
-          text.includes("close") ||
-          text.includes("back");
-        if (isBack && el.children.length <= 4) {
-          (el as HTMLElement).style.setProperty("display", "none", "important");
-        }
-      });
+      doc
+        .querySelectorAll("a, button, [role='button'], div, span")
+        .forEach((el) => {
+          const text = (el.textContent || "")
+            .replace(/\s+/g, " ")
+            .trim()
+            .toLowerCase();
+          const isBack =
+            text.includes("اغلاق") ||
+            text.includes("إغلاق") ||
+            text.includes("العودة") ||
+            text.includes("رجوع") ||
+            text.includes("عودة") ||
+            text.includes("close") ||
+            text.includes("back");
+          if (isBack && el.children.length <= 4) {
+            (el as HTMLElement).style.setProperty("display", "none", "important");
+          }
+        });
     };
 
     hide();
@@ -69,7 +74,8 @@ export default function ClientPortal() {
 
   const playGiftSound = () => {
     try {
-      const AudioContext = window.AudioContext || (window as any).webkitAudioContext;
+      const AudioContext =
+        window.AudioContext || (window as any).webkitAudioContext;
       if (!AudioContext) return;
       const ctx = new AudioContext();
       const osc = ctx.createOscillator();
@@ -166,7 +172,9 @@ export default function ClientPortal() {
     try {
       const { error } = await supabase
         .from("friends")
-        .insert([{ user_id: session.user.id, friend_id: partnerId, status: "pending" }]);
+        .insert([
+          { user_id: session.user.id, friend_id: partnerId, status: "pending" },
+        ]);
       if (error) {
         if (error.code === "23505") alert("لقد أرسلت طلب صداقة بالفعل!");
         else throw error;
@@ -214,7 +222,9 @@ export default function ClientPortal() {
         await room.localParticipant.setCameraEnabled(true);
         await room.localParticipant.setMicrophoneEnabled(true);
 
-        const localVideoTrack = room.localParticipant.getTrackPublication(Track.Source.Camera)?.track;
+        const localVideoTrack = room.localParticipant.getTrackPublication(
+          Track.Source.Camera
+        )?.track;
         if (localVideoTrack && localVideoRef.current) {
           localVideoTrack.attach(localVideoRef.current);
         }
@@ -265,7 +275,10 @@ export default function ClientPortal() {
     setAuthError("");
     try {
       if (isLogin) {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        const { error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
         if (error) throw error;
       } else {
         const { error } = await supabase.auth.signUp({ email, password });
@@ -378,8 +391,20 @@ export default function ClientPortal() {
   if (!session) {
     return (
       <main className="flex flex-col items-center justify-center min-h-screen bg-gray-900 text-white p-4">
+        <div className="w-full max-w-sm flex justify-start mb-4">
+          <button
+            type="button"
+            onClick={() => router.push("/")}
+            className="text-sm bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded-lg font-bold"
+          >
+            ← رجوع لاختيار البوابة
+          </button>
+        </div>
+
         <AdminGateLogo
-          text={`Mawlaty | مولاتي - ${isLogin ? "تسجيل الدخول" : "إنشاء حساب"}`}
+          text={`Mawlaty | مولاتي - ${
+            isLogin ? "تسجيل الدخول" : "إنشاء حساب"
+          }`}
           colorClass="text-white"
         />
         <form
@@ -426,7 +451,9 @@ export default function ClientPortal() {
     <main className="flex flex-col items-center justify-center min-h-screen bg-gray-900 text-white select-none overflow-x-hidden w-full">
       <div
         className="absolute top-0 left-0 w-full bg-gray-800 px-3 md:px-4 pb-3 md:pb-4 flex flex-wrap justify-between items-center shadow-lg z-10 gap-2"
-        style={{ paddingTop: "calc(0.75rem + env(safe-area-inset-top, 24px))" }}
+        style={{
+          paddingTop: "calc(0.75rem + env(safe-area-inset-top, 24px))",
+        }}
       >
         <div className="flex gap-3 md:gap-6 items-center">
           <div className="flex flex-col">
@@ -512,7 +539,10 @@ export default function ClientPortal() {
             <div className="absolute top-0 right-2 md:right-0 bg-gray-800/90 p-3 md:p-4 rounded-xl flex flex-col items-end gap-2 z-20 shadow-lg border border-gray-600">
               <div className="flex items-center gap-2 md:gap-4">
                 <img
-                  src={partnerProfile.avatar_url || "https://via.placeholder.com/50"}
+                  src={
+                    partnerProfile.avatar_url ||
+                    "https://via.placeholder.com/50"
+                  }
                   alt="Avatar"
                   className="w-10 h-10 md:w-12 md:h-12 rounded-full object-cover border-2 border-blue-500"
                 />
@@ -597,31 +627,41 @@ export default function ClientPortal() {
 
           <div className="flex flex-wrap gap-2 md:gap-4 mt-6 md:mt-8 bg-gray-800 p-2 md:p-4 rounded-2xl shadow-lg border border-gray-700 justify-center max-w-full">
             <button
-              onClick={() => sendGift("11111111-1111-1111-1111-111111111111", 10, "🌹")}
+              onClick={() =>
+                sendGift("11111111-1111-1111-1111-111111111111", 10, "🌹")
+              }
               className="w-12 h-12 md:w-16 md:h-16 text-2xl md:text-3xl bg-yellow-500 rounded-xl shadow-[0_4px_0_#b45309] md:shadow-[0_6px_0_#b45309] active:shadow-[0_0px_0_#b45309] active:translate-y-[4px] md:active:translate-y-[6px]"
             >
               🌹
             </button>
             <button
-              onClick={() => sendGift("22222222-2222-2222-2222-222222222222", 50, "❤️")}
+              onClick={() =>
+                sendGift("22222222-2222-2222-2222-222222222222", 50, "❤️")
+              }
               className="w-12 h-12 md:w-16 md:h-16 text-2xl md:text-3xl bg-red-500 rounded-xl shadow-[0_4px_0_#b91c1c] md:shadow-[0_6px_0_#b91c1c] active:shadow-[0_0px_0_#b91c1c] active:translate-y-[4px] md:active:translate-y-[6px]"
             >
               ❤️
             </button>
             <button
-              onClick={() => sendGift("33333333-3333-3333-3333-333333333333", 100, "🧸")}
+              onClick={() =>
+                sendGift("33333333-3333-3333-3333-333333333333", 100, "🧸")
+              }
               className="w-12 h-12 md:w-16 md:h-16 text-2xl md:text-3xl bg-blue-500 rounded-xl shadow-[0_4px_0_#1d4ed8] md:shadow-[0_6px_0_#1d4ed8] active:shadow-[0_0px_0_#1d4ed8] active:translate-y-[4px] md:active:translate-y-[6px]"
             >
               🧸
             </button>
             <button
-              onClick={() => sendGift("44444444-4444-4444-4444-444444444444", 500, "👑")}
+              onClick={() =>
+                sendGift("44444444-4444-4444-4444-444444444444", 500, "👑")
+              }
               className="w-12 h-12 md:w-16 md:h-16 text-2xl md:text-3xl bg-purple-500 rounded-xl shadow-[0_4px_0_#7e22ce] md:shadow-[0_6px_0_#7e22ce] active:shadow-[0_0px_0_#7e22ce] active:translate-y-[4px] md:active:translate-y-[6px]"
             >
               👑
             </button>
             <button
-              onClick={() => sendGift("55555555-5555-5555-5555-555555555555", 1000, "💎")}
+              onClick={() =>
+                sendGift("55555555-5555-5555-5555-555555555555", 1000, "💎")
+              }
               className="w-12 h-12 md:w-16 md:h-16 text-2xl md:text-3xl bg-teal-500 rounded-xl shadow-[0_4px_0_#0f766e] md:shadow-[0_6px_0_#0f766e] active:shadow-[0_0px_0_#0f766e] active:translate-y-[4px] md:active:translate-y-[6px]"
             >
               💎
@@ -641,7 +681,9 @@ export default function ClientPortal() {
         <div className="fixed inset-0 z-[100] bg-gray-900 flex flex-col">
           <div
             className="bg-gray-800 px-3 pb-3 flex items-center justify-between border-b border-gray-700 shadow"
-            style={{ paddingTop: "calc(0.75rem + env(safe-area-inset-top, 24px))" }}
+            style={{
+              paddingTop: "calc(0.75rem + env(safe-area-inset-top, 24px))",
+            }}
           >
             <button
               type="button"
