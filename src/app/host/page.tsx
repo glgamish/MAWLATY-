@@ -39,6 +39,11 @@ export default function HostPortal() {
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
 
+  // 🔹 تتبّع وقت بدء المكالمة لحساب مدة المكالمة الناجحة (مهمة يومية/أسبوعية)
+  const callStartRef = useRef<number | null>(null);
+  // 🔹 حتى لا نرسل حدث daily_login أكثر من مرة في نفس جلسة الصفحة
+  const dailyLoginSentRef = useRef(false);
+
   const room = useMemo(() => new Room(), []);
   const { connect, disconnect } = useSequentialRoomConnectDisconnect(room);
 
@@ -46,20 +51,29 @@ export default function HostPortal() {
 
   const hideOldOverlayButton = (doc: Document) => {
     const hide = () => {
-      doc.querySelectorAll("a, button, [role='button'], div, span").forEach((el) => {
-        const text = (el.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
-        const isBack =
-          text.includes("اغلاق") ||
-          text.includes("إغلاق") ||
-          text.includes("العودة") ||
-          text.includes("رجوع") ||
-          text.includes("عودة") ||
-          text.includes("close") ||
-          text.includes("back");
-        if (isBack && el.children.length <= 4) {
-          (el as HTMLElement).style.setProperty("display", "none", "important");
-        }
-      });
+      doc
+        .querySelectorAll("a, button, [role='button'], div, span")
+        .forEach((el) => {
+          const text = (el.textContent || "")
+            .replace(/\s+/g, " ")
+            .trim()
+            .toLowerCase();
+          const isBack =
+            text.includes("اغلاق") ||
+            text.includes("إغلاق") ||
+            text.includes("العودة") ||
+            text.includes("رجوع") ||
+            text.includes("عودة") ||
+            text.includes("close") ||
+            text.includes("back");
+          if (isBack && el.children.length <= 4) {
+            (el as HTMLElement).style.setProperty(
+              "display",
+              "none",
+              "important"
+            );
+          }
+        });
     };
 
     hide();
@@ -104,6 +118,20 @@ export default function HostPortal() {
         router.push("/admin");
         return;
       }
+
+      // 🔹 تسجيل حدث الحضور اليومي مرة واحدة بعد تأكيد أن المستخدمة مضيفة معتمدة
+      if (
+        data.role === "host" &&
+        data.onboarding_status === "approved" &&
+        !dailyLoginSentRef.current
+      ) {
+        dailyLoginSentRef.current = true;
+        fetch("/api/missions/event", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ hostId: userId, event: "daily_login" }),
+        }).catch(() => {});
+      }
     } else {
       const { data: created } = await supabase
         .from("wallets")
@@ -147,7 +175,9 @@ export default function HostPortal() {
     try {
       const { error } = await supabase
         .from("friends")
-        .insert([{ user_id: session.user.id, friend_id: partnerId, status: "pending" }]);
+        .insert([
+          { user_id: session.user.id, friend_id: partnerId, status: "pending" },
+        ]);
       if (error) {
         if (error.code === "23505") alert("لقد أرسلت طلب صداقة بالفعل!");
         else throw error;
@@ -202,6 +232,8 @@ export default function HostPortal() {
         }
 
         await connect(livekitUrl, token);
+        callStartRef.current = Date.now(); // 🔹 بدء توقيت المكالمة
+
         await room.localParticipant.setCameraEnabled(true);
         await room.localParticipant.setMicrophoneEnabled(true);
 
@@ -250,7 +282,19 @@ export default function HostPortal() {
         const data = JSON.parse(str);
         if (data.type === "gift") {
           setActiveGift(data.icon);
-          if (session?.user?.id) fetchWallet(session.user.id);
+          if (session?.user?.id) {
+            fetchWallet(session.user.id);
+            // 🔹 حدث استلام هدية (مهمة يومية/أسبوعية)
+            fetch("/api/missions/event", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                hostId: session.user.id,
+                event: "gift_received",
+                amount: 1,
+              }),
+            }).catch(() => {});
+          }
           setTimeout(() => setActiveGift(null), 2500);
         }
       } catch (e) {}
@@ -276,7 +320,10 @@ export default function HostPortal() {
     setAuthError("");
     try {
       if (isLogin) {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        const { error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
         if (error) throw error;
       } else {
         const { error } = await supabase.auth.signUp({ email, password });
@@ -347,6 +394,23 @@ export default function HostPortal() {
   };
 
   const handleDisconnect = async () => {
+    // 🔹 حساب مدة المكالمة قبل قطع الاتصال، وإرسال حدث إن كانت > 60 ثانية
+    if (callStartRef.current && session?.user?.id) {
+      const durationSec = (Date.now() - callStartRef.current) / 1000;
+      if (durationSec > 60) {
+        fetch("/api/missions/event", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            hostId: session.user.id,
+            event: "call_completed",
+            amount: 1,
+          }),
+        }).catch(() => {});
+      }
+    }
+    callStartRef.current = null;
+
     if (roomName) {
       try {
         await fetch(`${API_URL}/api/leave`, {
@@ -391,7 +455,9 @@ export default function HostPortal() {
         </div>
 
         <AdminGateLogo
-          text={`Mawlaty | مولاتي - ${isLogin ? "تسجيل الدخول" : "إنشاء حساب"}`}
+          text={`Mawlaty | مولاتي - ${
+            isLogin ? "تسجيل الدخول" : "إنشاء حساب"
+          }`}
           colorClass="text-pink-400"
         />
         <form
@@ -507,7 +573,9 @@ export default function HostPortal() {
 
         <div
           className="absolute top-0 left-0 w-full bg-gray-800 px-3 md:px-4 pb-3 md:pb-4 flex flex-wrap justify-between items-center shadow-lg z-10 border-b border-pink-500/20 gap-2"
-          style={{ paddingTop: "calc(0.75rem + env(safe-area-inset-top, 24px))" }}
+          style={{
+            paddingTop: "calc(0.75rem + env(safe-area-inset-top, 24px))",
+          }}
         >
           <div className="flex flex-wrap gap-3 md:gap-6 items-center">
             <div className="flex flex-col">
@@ -532,6 +600,13 @@ export default function HostPortal() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 md:gap-4">
+            <button
+              type="button"
+              onClick={() => setOverlayUrl("/host/missions")}
+              className="text-xs md:text-sm bg-purple-600 px-3 py-2 rounded hover:bg-purple-700 transition-colors"
+            >
+              المهام 🎯
+            </button>
             <button
               type="button"
               onClick={() => setOverlayUrl("/friends")}
@@ -560,7 +635,9 @@ export default function HostPortal() {
 
         <h1
           className="text-2xl md:text-3xl font-bold mb-8 text-pink-400"
-          style={{ marginTop: "calc(6rem + env(safe-area-inset-top, 24px))" }}
+          style={{
+            marginTop: "calc(6rem + env(safe-area-inset-top, 24px))",
+          }}
         >
           Mawlaty | مولاتي
         </h1>
@@ -599,7 +676,10 @@ export default function HostPortal() {
               <div className="absolute top-0 right-2 md:right-0 bg-gray-800/90 p-3 md:p-4 rounded-xl flex flex-col items-end gap-2 z-20 shadow-lg border border-gray-600">
                 <div className="flex items-center gap-2 md:gap-4">
                   <img
-                    src={partnerProfile.avatar_url || "https://via.placeholder.com/50"}
+                    src={
+                      partnerProfile.avatar_url ||
+                      "https://via.placeholder.com/50"
+                    }
                     alt="Avatar"
                     className="w-10 h-10 md:w-12 md:h-12 rounded-full object-cover border-2 border-pink-500"
                   />
@@ -695,7 +775,9 @@ export default function HostPortal() {
           <div className="fixed inset-0 z-[100] bg-gray-900 flex flex-col">
             <div
               className="bg-gray-800 px-3 pb-3 flex items-center justify-between border-b border-gray-700 shadow"
-              style={{ paddingTop: "calc(0.75rem + env(safe-area-inset-top, 24px))" }}
+              style={{
+                paddingTop: "calc(0.75rem + env(safe-area-inset-top, 24px))",
+              }}
             >
               <button
                 type="button"
@@ -709,7 +791,11 @@ export default function HostPortal() {
                   ? "الشحن"
                   : overlayUrl === "/profile"
                   ? "الملف الشخصي"
-                  : "الأصدقاء"}
+                  : overlayUrl === "/friends"
+                  ? "الأصدقاء"
+                  : overlayUrl === "/host/missions"
+                  ? "المهام"
+                  : ""}
               </span>
             </div>
             <iframe
