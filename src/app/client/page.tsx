@@ -8,6 +8,12 @@ import { supabase } from "../../utils/supabaseClient";
 import AdminGateLogo from "../../components/AdminGateLogo";
 import { authedFetch } from "../../utils/authedFetch";
 
+const COUNTRIES = [
+  "السعودية","مصر","الأردن","سوريا","العراق","الإمارات","الكويت","قطر","البحرين","عُمان",
+  "اليمن","لبنان","فلسطين","ليبيا","تونس","الجزائر","المغرب","السودان","أخرى",
+];
+const LANGUAGES = ["العربية","English","Français","Türkçe"];
+
 export default function ClientPortal() {
   const router = useRouter();
   const [session, setSession] = useState<any>(null);
@@ -35,15 +41,31 @@ export default function ClientPortal() {
   const [overlayUrl, setOverlayUrl] = useState<string | null>(null);
   const [cameraOn, setCameraOn] = useState(true);
   const [micOn, setMicOn] = useState(true);
-  const [showFilterHint, setShowFilterHint] = useState(false);
+
+  const [wantCountry, setWantCountry] = useState<string>("");
+  const [wantLanguage, setWantLanguage] = useState<string>("");
 
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
 
   const room = useMemo(() => new Room(), []);
   const { connect, disconnect } = useSequentialRoomConnectDisconnect(room);
-
   const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
+
+  // تحميل تفضيلات الفلتر من localStorage
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      setWantCountry(localStorage.getItem("mawlaty_filter_country") || "");
+      setWantLanguage(localStorage.getItem("mawlaty_filter_language") || "");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      localStorage.setItem("mawlaty_filter_country", wantCountry);
+      localStorage.setItem("mawlaty_filter_language", wantLanguage);
+    }
+  }, [wantCountry, wantLanguage]);
 
   const hideOldOverlayButton = (doc: Document) => {
     const hide = () => {
@@ -76,10 +98,8 @@ export default function ClientPortal() {
       osc.frequency.exponentialRampToValueAtTime(1200, ctx.currentTime + 0.1);
       gainNode.gain.setValueAtTime(0.3, ctx.currentTime);
       gainNode.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
-      osc.connect(gainNode);
-      gainNode.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.3);
+      osc.connect(gainNode); gainNode.connect(ctx.destination);
+      osc.start(); osc.stop(ctx.currentTime + 0.3);
     } catch (e) { console.error("Audio playback failed", e); }
   };
 
@@ -160,7 +180,6 @@ export default function ClientPortal() {
     return () => clearInterval(interval);
   }, [isWaiting, session, API_URL]);
 
-  // 🔹 Heartbeat (نبضات فوترة كل 30 ثانية)
   useEffect(() => {
     if (!token || !roomName || !session?.user?.id) return;
     const beat = setInterval(() => {
@@ -252,7 +271,10 @@ export default function ClientPortal() {
     try {
       const res = await authedFetch(`${API_URL}/api/match`, {
         method: "POST",
-        body: JSON.stringify({}),
+        body: JSON.stringify({
+          wantCountry: wantCountry || undefined,
+          wantLanguage: wantLanguage || undefined,
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to match");
@@ -267,8 +289,7 @@ export default function ClientPortal() {
   const cancelWaiting = async () => {
     if (session?.user?.id) {
       await authedFetch(`${API_URL}/api/cancel`, {
-        method: "POST",
-        body: JSON.stringify({}),
+        method: "POST", body: JSON.stringify({}),
       }).catch(() => {});
     }
     setIsWaiting(false);
@@ -306,8 +327,7 @@ export default function ClientPortal() {
     if (roomName) {
       try {
         await authedFetch(`${API_URL}/api/leave`, {
-          method: "POST",
-          body: JSON.stringify({ roomName }),
+          method: "POST", body: JSON.stringify({ roomName }),
         });
         if (session?.user?.id) fetchWallet(session.user.id);
       } catch (err) { console.error(err); }
@@ -325,65 +345,43 @@ export default function ClientPortal() {
     return (
       <main className="flex flex-col items-center justify-center min-h-screen bg-gradient-to-b from-black via-slate-950 to-neutral-950 text-white p-4">
         <div className="w-full max-w-sm flex justify-start mb-4">
-          <button
-            type="button"
-            onClick={() => router.push("/")}
-            className="text-sm bg-gray-800 hover:bg-gray-700 border border-gray-700 px-4 py-2 rounded-lg font-bold"
-          >
+          <button type="button" onClick={() => router.push("/")}
+            className="text-sm bg-gray-800 hover:bg-gray-700 border border-gray-700 px-4 py-2 rounded-lg font-bold">
             ← رجوع لاختيار البوابة
           </button>
         </div>
-
         <AdminGateLogo text="Mawlaty | مولاتي" colorClass="text-blue-400" />
-
         <div className="w-full max-w-sm bg-gray-800/90 backdrop-blur rounded-2xl shadow-2xl border border-blue-500/30 overflow-hidden">
           <div className="flex">
-            <button
-              type="button"
-              onClick={() => { setIsLogin(true); setAuthError(""); }}
-              className={`flex-1 py-4 font-bold transition-colors ${isLogin ? "bg-blue-600 text-white" : "bg-gray-900 text-gray-400 hover:bg-gray-800"}`}
-            >
+            <button type="button" onClick={() => { setIsLogin(true); setAuthError(""); }}
+              className={`flex-1 py-4 font-bold transition-colors ${isLogin ? "bg-blue-600 text-white" : "bg-gray-900 text-gray-400 hover:bg-gray-800"}`}>
               دخول
             </button>
-            <button
-              type="button"
-              onClick={() => { setIsLogin(false); setAuthError(""); }}
-              className={`flex-1 py-4 font-bold transition-colors ${!isLogin ? "bg-blue-600 text-white" : "bg-gray-900 text-gray-400 hover:bg-gray-800"}`}
-            >
+            <button type="button" onClick={() => { setIsLogin(false); setAuthError(""); }}
+              className={`flex-1 py-4 font-bold transition-colors ${!isLogin ? "bg-blue-600 text-white" : "bg-gray-900 text-gray-400 hover:bg-gray-800"}`}>
               تسجيل جديد
             </button>
           </div>
-
           <form onSubmit={handleAuth} className="flex flex-col gap-3 p-6">
             {authError && <p className="text-red-400 text-sm bg-red-950/50 p-2 rounded-lg">{authError}</p>}
-
             {!isLogin && (
-              <input type="text" placeholder="الاسم المستعار" required
-                value={username} onChange={(e) => setUsername(e.target.value)}
+              <input type="text" placeholder="الاسم المستعار" required value={username} onChange={(e) => setUsername(e.target.value)}
                 className="p-3 rounded-lg bg-gray-700 text-white outline-none focus:ring-2 focus:ring-blue-500" />
             )}
-
-            <input type="email" placeholder="البريد الإلكتروني" required
-              value={email} onChange={(e) => setEmail(e.target.value)}
+            <input type="email" placeholder="البريد الإلكتروني" required value={email} onChange={(e) => setEmail(e.target.value)}
               className="p-3 rounded-lg bg-gray-700 text-white outline-none focus:ring-2 focus:ring-blue-500" />
-
-            <input type="password" placeholder="كلمة المرور" required
-              value={password} onChange={(e) => setPassword(e.target.value)}
+            <input type="password" placeholder="كلمة المرور" required value={password} onChange={(e) => setPassword(e.target.value)}
               className="p-3 rounded-lg bg-gray-700 text-white outline-none focus:ring-2 focus:ring-blue-500" />
-
             {!isLogin && (
-              <input type="password" placeholder="تأكيد كلمة المرور" required
-                value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}
+              <input type="password" placeholder="تأكيد كلمة المرور" required value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}
                 className="p-3 rounded-lg bg-gray-700 text-white outline-none focus:ring-2 focus:ring-blue-500" />
             )}
-
             {isLogin && (
               <button type="button" onClick={() => alert("ميزة استعادة كلمة المرور ستُضاف قريبًا")}
                 className="text-xs text-blue-400 self-start hover:underline">
                 نسيت كلمة المرور؟
               </button>
             )}
-
             <button type="submit" disabled={authBusy}
               className="mt-2 p-3 bg-blue-600 rounded-xl font-black text-lg shadow-[0_5px_0_#1d4ed8] active:shadow-[0_0px_0_#1d4ed8] active:translate-y-[5px] hover:bg-blue-500 disabled:opacity-50">
               {authBusy ? "جاري التنفيذ..." : isLogin ? "تسجيل الدخول" : "إنشاء الحساب"}
@@ -405,19 +403,14 @@ export default function ClientPortal() {
             <span className="text-2xl">🪙</span>
             <div className="flex flex-col leading-tight">
               <span className="text-[10px] text-gray-400">رصيدك</span>
-              <span className="text-lg md:text-xl font-black text-yellow-400">
-                {wallet?.balance_coins || 0}
-              </span>
+              <span className="text-lg md:text-xl font-black text-yellow-400">{wallet?.balance_coins || 0}</span>
             </div>
           </div>
-          <button
-            type="button" onClick={() => setOverlayUrl("/store")}
-            className="text-xs md:text-sm bg-yellow-600 px-3 py-2 rounded-lg hover:bg-yellow-700 font-bold text-black shadow-lg"
-          >
+          <button type="button" onClick={() => setOverlayUrl("/store")}
+            className="text-xs md:text-sm bg-yellow-600 px-3 py-2 rounded-lg hover:bg-yellow-700 font-bold text-black shadow-lg">
             شحن 🛒
           </button>
         </div>
-
         <div className="flex flex-wrap items-center gap-2 md:gap-4">
           <button type="button" onClick={() => setOverlayUrl("/friends")}
             className="text-xs md:text-sm bg-green-600 px-3 py-2 rounded-lg hover:bg-green-700 transition-colors">
@@ -427,10 +420,8 @@ export default function ClientPortal() {
             className="text-xs md:text-sm bg-blue-600 px-3 py-2 rounded-lg hover:bg-blue-700 transition-colors">
             الملف
           </button>
-          <button
-            onClick={() => { handleDisconnect(); supabase.auth.signOut(); }}
-            className="text-xs md:text-sm bg-red-600 px-3 py-2 rounded-lg hover:bg-red-700"
-          >
+          <button onClick={() => { handleDisconnect(); supabase.auth.signOut(); }}
+            className="text-xs md:text-sm bg-red-600 px-3 py-2 rounded-lg hover:bg-red-700">
             خروج
           </button>
         </div>
@@ -451,6 +442,11 @@ export default function ClientPortal() {
               <p className="text-yellow-400 text-base md:text-lg animate-pulse font-bold">
                 ⏳ في غرفة الانتظار... جاري البحث عن شريك
               </p>
+              <p className="text-xs text-gray-500">
+                {wantCountry || wantLanguage
+                  ? `يُفضّل: ${wantCountry || "أي دولة"}${wantLanguage ? " - " + wantLanguage : ""}`
+                  : "بدون فلاتر"}
+              </p>
               <button onClick={cancelWaiting}
                 className="px-6 py-3 bg-gray-700 rounded-xl hover:bg-gray-600 font-bold shadow-[0_4px_0_#374151] active:shadow-[0_0px_0_#374151] active:translate-y-[4px]">
                 إلغاء البحث
@@ -458,63 +454,41 @@ export default function ClientPortal() {
             </>
           ) : (
             <>
-              <p className="text-gray-400 text-sm md:text-base">
-                اضغط للبحث عن شريك محادثة عشوائي
-              </p>
+              <p className="text-gray-400 text-sm md:text-base">اضغط للبحث عن شريك محادثة عشوائي</p>
+
+              {/* فلاتر ذكية */}
+              <div className="w-full flex flex-col gap-3 bg-gray-800/60 p-4 rounded-2xl border border-gray-700">
+                <p className="text-xs text-gray-400 text-center">فلاتر اختيارية (توسيع البحث تلقائيًا بعد 30 ثانية)</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[10px] text-gray-400 mb-1">دولة المضيفة</label>
+                    <select value={wantCountry} onChange={(e) => setWantCountry(e.target.value)}
+                      className="w-full p-2.5 rounded-lg bg-gray-700 text-white text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                      <option value="">الكل</option>
+                      {COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-gray-400 mb-1">اللغة</label>
+                    <select value={wantLanguage} onChange={(e) => setWantLanguage(e.target.value)}
+                      className="w-full p-2.5 rounded-lg bg-gray-700 text-white text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                      <option value="">الكل</option>
+                      {LANGUAGES.map((l) => <option key={l} value={l}>{l}</option>)}
+                    </select>
+                  </div>
+                </div>
+              </div>
 
               <button onClick={startMatching} disabled={isMatching}
                 className="w-full px-10 py-5 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-2xl hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50 font-black text-xl shadow-[0_8px_0_#1e3a8a,0_12px_20px_rgba(59,130,246,0.35)] active:shadow-[0_0px_0_#1e3a8a,0_4px_8px_rgba(59,130,246,0.2)] active:translate-y-[8px] transition-all">
                 {isMatching ? "جاري البحث..." : "Find Match"}
               </button>
-
-              <div className="flex items-center gap-3 mt-4">
-                <button type="button" onClick={() => setShowFilterHint(true)}
-                  className="flex flex-col items-center gap-1 bg-gray-800/80 hover:bg-gray-700 border border-gray-700 px-4 py-3 rounded-xl min-w-[86px]">
-                  <svg viewBox="0 0 24 24" className="w-6 h-6 text-pink-400" fill="currentColor">
-                    <path d="M12 2a5 5 0 100 10 5 5 0 000-10zm0 12c-4.42 0-8 2.24-8 5v1a1 1 0 001 1h14a1 1 0 001-1v-1c0-2.76-3.58-5-8-5z"/>
-                  </svg>
-                  <span className="text-[10px] text-gray-300">فلتر الجنس</span>
-                </button>
-
-                <button type="button" onClick={() => setShowFilterHint(true)}
-                  className="flex flex-col items-center gap-1 bg-gray-800/80 hover:bg-gray-700 border border-gray-700 px-4 py-3 rounded-xl min-w-[86px]">
-                  <svg viewBox="0 0 24 24" className="w-6 h-6 text-green-400" fill="currentColor">
-                    <path d="M12 2a10 10 0 100 20 10 10 0 000-20zm6.93 6h-2.95a15.6 15.6 0 00-1.38-3.56A8.03 8.03 0 0118.93 8zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14a8.08 8.08 0 010-4h3.38a16.5 16.5 0 000 4H4.26zm.81 2h2.95c.32 1.25.78 2.45 1.38 3.56A7.99 7.99 0 015.07 16zm2.95-8H5.07a7.99 7.99 0 014.33-3.56A15.6 15.6 0 008.02 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66a14.6 14.6 0 010-4h4.68a14.6 14.6 0 010 4zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 01-4.33 3.56zM16.36 14a16.5 16.5 0 000-4h3.38a8.08 8.08 0 010 4h-3.38z"/>
-                  </svg>
-                  <span className="text-[10px] text-gray-300">فلتر الدولة</span>
-                </button>
-
-                <button type="button" onClick={() => setShowFilterHint(true)}
-                  className="flex flex-col items-center gap-1 bg-gray-800/80 hover:bg-gray-700 border border-gray-700 px-4 py-3 rounded-xl min-w-[86px]">
-                  <svg viewBox="0 0 24 24" className="w-6 h-6 text-blue-400" fill="currentColor">
-                    <path d="M17 10.5V7a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h12a1 1 0 001-1v-3.5l4 4v-11l-4 4z"/>
-                  </svg>
-                  <span className="text-[10px] text-gray-300">إعدادات</span>
-                </button>
-              </div>
-
-              {showFilterHint && (
-                <div className="fixed inset-0 z-[150] bg-black/80 flex items-center justify-center p-4">
-                  <div className="bg-gray-800 rounded-2xl p-6 max-w-xs w-full border border-gray-700 text-center">
-                    <p className="text-lg font-bold mb-2">قريبًا</p>
-                    <p className="text-sm text-gray-400 mb-4">
-                      فلاتر الجنس والدولة وإعدادات الكاميرا ستكون متاحة في تحديث قادم.
-                    </p>
-                    <button type="button" onClick={() => setShowFilterHint(false)}
-                      className="w-full py-2 bg-blue-600 hover:bg-blue-700 rounded-lg font-bold">
-                      حسناً
-                    </button>
-                  </div>
-                </div>
-              )}
             </>
           )}
         </div>
       ) : (
         <div className="flex flex-col items-center relative w-full px-2 md:px-0">
-          <p className="mb-4 text-sm md:text-base text-green-400 font-bold">
-            Connected: {roomName}
-          </p>
+          <p className="mb-4 text-sm md:text-base text-green-400 font-bold">Connected: {roomName}</p>
 
           {partnerProfile && (
             <div className="absolute top-0 right-2 md:right-0 bg-gray-800/95 p-3 md:p-4 rounded-xl flex flex-col items-end gap-2 z-20 shadow-lg border border-gray-600">
@@ -523,7 +497,9 @@ export default function ClientPortal() {
                   className="w-10 h-10 md:w-12 md:h-12 rounded-full object-cover border-2 border-blue-500" />
                 <div className="text-right">
                   <p className="font-bold text-sm md:text-lg">{partnerProfile.username || "مستخدم مجهول"}</p>
-                  <p className="text-[10px] md:text-xs text-gray-400">الهوايات: {partnerProfile.hobbies || "غير محدد"}</p>
+                  <p className="text-[10px] md:text-xs text-gray-400">
+                    {partnerProfile.country || ""} · {partnerProfile.language || ""}
+                  </p>
                 </div>
               </div>
               <button onClick={handleAddFriend} disabled={friendStatus !== "none"}
@@ -548,7 +524,6 @@ export default function ClientPortal() {
                 {partnerProfile?.username || "Partner"}
               </span>
             </div>
-
             <div onClick={() => setIsLocalMain(true)}
               className={`absolute bg-black flex items-center justify-center overflow-hidden transition-all duration-200 cursor-pointer ${
                 isLocalMain ? "inset-0 w-full h-full z-10"
@@ -557,21 +532,17 @@ export default function ClientPortal() {
               <video ref={localVideoRef} autoPlay playsInline muted className="w-full h-full object-cover" />
               <span className="absolute bottom-2 left-2 text-xs bg-black/60 px-2 py-1 rounded pointer-events-none">You</span>
             </div>
-
             <button type="button" onClick={() => setIsLocalMain((prev) => !prev)}
               className="absolute top-3 left-3 z-30 bg-black/70 hover:bg-black/90 text-white text-xs md:text-sm px-3 py-2 rounded-full border border-gray-600 shadow">
               🔄 تبديل
             </button>
-
             <div className="absolute top-3 right-3 z-30 flex gap-2">
               <button type="button" onClick={toggleCamera}
-                className={`w-10 h-10 rounded-full flex items-center justify-center shadow ${cameraOn ? "bg-gray-800/80" : "bg-red-600"}`}
-                title={cameraOn ? "إيقاف الكاميرا" : "تشغيل الكاميرا"}>
+                className={`w-10 h-10 rounded-full flex items-center justify-center shadow ${cameraOn ? "bg-gray-800/80" : "bg-red-600"}`}>
                 🎥
               </button>
               <button type="button" onClick={toggleMic}
-                className={`w-10 h-10 rounded-full flex items-center justify-center shadow ${micOn ? "bg-gray-800/80" : "bg-red-600"}`}
-                title={micOn ? "كتم المايك" : "تشغيل المايك"}>
+                className={`w-10 h-10 rounded-full flex items-center justify-center shadow ${micOn ? "bg-gray-800/80" : "bg-red-600"}`}>
                 🎤
               </button>
             </div>

@@ -4,7 +4,15 @@ import { v4 as uuidv4 } from 'uuid';
 import dotenv from 'dotenv';
 import { WebhookReceiver } from 'livekit-server-sdk';
 import { generateToken, getLiveKitUrl } from './token';
-import { findMatch, cancelMatch, trackRoom, removeRoom, getStats } from './matching';
+import {
+  findBestMatch,
+  acceptMatch,
+  cancelMatch,
+  trackRoom,
+  removeRoom,
+  getQueuedUser,
+  withMatchLock,
+} from './matching';
 import { supabase } from './supabase';
 import { requireAuth, requireAdmin, AuthedRequest } from './auth';
 
@@ -35,9 +43,6 @@ const corsOptions = {
 
 app.use(cors(corsOptions));
 
-// ==========================================
-// LiveKit Webhook Receiver (official SDK)
-// ==========================================
 const webhookReceiver = new WebhookReceiver(
   process.env.LIVEKIT_API_KEY!,
   process.env.LIVEKIT_API_SECRET!
@@ -50,7 +55,6 @@ async function settleSessionAllMinutes(roomName: string) {
     .eq('room_name', roomName)
     .eq('status', 'ongoing')
     .maybeSingle();
-
   if (!session) return;
 
   const start = new Date(session.start_time).getTime();
@@ -76,132 +80,188 @@ async function settleSessionAllMinutes(roomName: string) {
     .eq('id', session.id);
 }
 
-// Raw body needed for signature verification
-app.post(
-  '/api/webhooks/livekit',
-  express.raw({ type: '*/*' }),
-  async (req, res) => {
-    try {
-      const rawBody = (req.body as Buffer).toString('utf8');
-      const authHeader = req.get('Authorization') || '';
-
-      const event = await webhookReceiver.receive(rawBody, authHeader);
-
-      console.log('[WEBHOOK]', event.event, event.room?.name);
-
-      if (event.event === 'room_finished' || event.event === 'participant_left') {
-        const roomName = event.room?.name;
-        if (roomName) await settleSessionAllMinutes(roomName);
-      }
-
-      res.json({ ok: true });
-    } catch (e: any) {
-      console.error('[WEBHOOK ERROR]', e?.message || e);
-      res.status(401).json({ error: e?.message || 'invalid webhook' });
+app.post('/api/webhooks/livekit', express.raw({ type: '*/*' }), async (req, res) => {
+  try {
+    const rawBody = (req.body as Buffer).toString('utf8');
+    const authHeader = req.get('Authorization') || '';
+    const event = await webhookReceiver.receive(rawBody, authHeader);
+    console.log('[WEBHOOK]', event.event, event.room?.name);
+    if (event.event === 'room_finished' || event.event === 'participant_left') {
+      const roomName = event.room?.name;
+      if (roomName) await settleSessionAllMinutes(roomName);
     }
+    res.json({ ok: true });
+  } catch (e: any) {
+    console.error('[WEBHOOK ERROR]', e?.message || e);
+    res.status(401).json({ error: e?.message || 'invalid webhook' });
   }
-);
+});
 
-// ==========================================
-// JSON body parser for everything else
-// ==========================================
 app.use(express.json());
 
 const userRooms: Record<string, { roomName: string; matchedUserId: string }> = {};
 
-// ==========================================
-// MATCH
-// ==========================================
-app.post('/api/match', requireAuth, async (req: AuthedRequest, res) => {
-  const userId = req.userId!;
-  const { data: userWallet } = await supabase.from('wallets').select('*').eq('user_id', userId).maybeSingle();
-  if (!userWallet) return res.status(404).json({ error: 'User not found' });
+// ============================
+// attemptMatch helper
+// ============================
+interface AttemptResult {
+  matched: boolean;
+  token?: string;
+  roomName?: string;
+  url?: string;
+  partnerId?: string;
+  message?: string;
+}
 
-  const matchedUserId = findMatch(userId);
-  console.log(`[MATCH] User ${userId} (${userWallet.role}) searching. Found: ${matchedUserId}`);
+async function attemptMatch(
+  userId: string,
+  role: 'user' | 'host',
+  myCountry?: string,
+  myLanguage?: string,
+  wantCountry?: string,
+  wantLanguage?: string
+): Promise<AttemptResult> {
+  return withMatchLock(async () => {
+    const candidateId = findBestMatch(userId, role, myCountry, myLanguage, wantCountry, wantLanguage);
+    if (!candidateId) return { matched: false };
 
-  if (matchedUserId) {
-    const { data: partnerWallet } = await supabase.from('wallets').select('*').eq('user_id', matchedUserId).maybeSingle();
+    const { data: userWallet } = await supabase.from('wallets').select('*').eq('user_id', userId).maybeSingle();
+    const { data: partnerWallet } = await supabase.from('wallets').select('*').eq('user_id', candidateId).maybeSingle();
+    if (!userWallet || !partnerWallet) {
+      cancelMatch(userId);
+      cancelMatch(candidateId);
+      return { matched: false, message: 'Wallet not found' };
+    }
 
     const isUserHost = userWallet.role === 'host';
-    const isPartnerHost = partnerWallet?.role === 'host';
+    const isPartnerHost = partnerWallet.role === 'host';
 
     if (isUserHost === isPartnerHost) {
-      findMatch(userId);
-      findMatch(matchedUserId);
-      return res.json({ matched: false, message: 'Waiting for suitable match' });
+      cancelMatch(candidateId);
+      return { matched: false, message: 'Same role' };
     }
 
+    if (isPartnerHost && partnerWallet.onboarding_status !== 'approved') {
+      cancelMatch(candidateId);
+      return { matched: false, message: 'Partner host not approved' };
+    }
     if (isUserHost && userWallet.onboarding_status !== 'approved') {
-      findMatch(userId);
-      findMatch(matchedUserId);
-      return res.json({ matched: false, message: 'Host not approved' });
-    }
-    if (isPartnerHost && partnerWallet?.onboarding_status !== 'approved') {
-      findMatch(userId);
-      findMatch(matchedUserId);
-      return res.json({ matched: false, message: 'Partner host not approved' });
+      cancelMatch(userId);
+      return { matched: false, message: 'Host not approved' };
     }
 
-    const callerId = isUserHost ? matchedUserId : userId;
-    const hostId = isUserHost ? userId : matchedUserId;
+    const callerId = isUserHost ? candidateId : userId;
+    const hostId = isUserHost ? userId : candidateId;
+    const callerWallet = callerId === userId ? userWallet : partnerWallet;
+
+    if (callerWallet.balance_coins < 50) {
+      cancelMatch(callerId);
+      return { matched: false, message: 'Insufficient balance' };
+    }
 
     const roomName = `room-${uuidv4().substring(0, 8)}`;
     const token = generateToken(roomName, userId);
 
-    try {
-      let { data: callerWallet } = await supabase.from('wallets').select('*').eq('user_id', callerId).maybeSingle();
-      if (!callerWallet) {
-        const { data: nw } = await supabase.from('wallets').insert([{ user_id: callerId, balance_coins: 1000 }]).select().single();
-        callerWallet = nw;
-      }
+    await supabase.from('call_sessions').insert([{
+      caller_id: callerId,
+      host_id: hostId,
+      room_name: roomName,
+      rate_per_minute: 10,
+      status: 'ongoing',
+    }]);
 
-      const { data: hostWalletExisting } = await supabase.from('wallets').select('*').eq('user_id', hostId).maybeSingle();
-      if (!hostWalletExisting) {
-        await supabase.from('wallets').insert([{ user_id: hostId, balance_coins: 1000 }]);
-      }
+    trackRoom(roomName, [callerId, hostId]);
+    acceptMatch(userId, candidateId);
+    userRooms[candidateId] = { roomName, matchedUserId: userId };
 
-      if (callerWallet && callerWallet.balance_coins < 50) {
-        findMatch(userId);
-        findMatch(matchedUserId);
-        return res.status(400).json({ error: 'Insufficient balance' });
-      }
+    console.log(`[MATCH SUCCESS] Room ${roomName} (caller=${callerId}, host=${hostId})`);
+    return { matched: true, token, roomName, url: getLiveKitUrl(), partnerId: candidateId };
+  });
+}
 
-      await supabase.from('call_sessions').insert([{
-        caller_id: callerId,
-        host_id: hostId,
-        room_name: roomName,
-        rate_per_minute: 10,
-        status: 'ongoing'
-      }]);
+// ============================
+// /api/match
+// ============================
+app.post('/api/match', requireAuth, async (req: AuthedRequest, res) => {
+  const userId = req.userId!;
+  const { wantCountry, wantLanguage } = req.body || {};
 
-      trackRoom(roomName, [callerId, hostId]);
-      userRooms[matchedUserId] = { roomName, matchedUserId: userId };
+  const { data: userWallet } = await supabase.from('wallets').select('*').eq('user_id', userId).maybeSingle();
+  if (!userWallet) return res.status(404).json({ error: 'User not found' });
 
-      console.log(`[MATCH SUCCESS] Room ${roomName}`);
-      res.json({ token, url: getLiveKitUrl(), roomName, matched: true, partnerId: matchedUserId });
-    } catch (error) {
-      console.error('DB Error /api/match:', error);
-      res.status(500).json({ error: 'Internal Server Error' });
-    }
-  } else {
-    const waitingRoomName = `waiting-${userId}`;
-    const token = generateToken(waitingRoomName, userId);
-    res.json({ token, url: getLiveKitUrl(), roomName: waitingRoomName, matched: false });
+  if (userWallet.role !== 'host' && userWallet.role !== 'user') {
+    return res.status(403).json({ error: 'Invalid role for matching' });
   }
+  if (userWallet.role === 'host' && userWallet.onboarding_status !== 'approved') {
+    return res.status(400).json({ error: 'Host not approved' });
+  }
+  if (userWallet.role === 'user' && userWallet.balance_coins < 50) {
+    return res.status(400).json({ error: 'Insufficient balance' });
+  }
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('country, language')
+    .eq('id', userId)
+    .maybeSingle();
+
+  const myCountry = profile?.country || undefined;
+  const myLanguage = profile?.language || undefined;
+
+  const result = await attemptMatch(
+    userId,
+    userWallet.role,
+    myCountry,
+    myLanguage,
+    wantCountry || undefined,
+    wantLanguage || undefined
+  );
+
+  if (result.matched) return res.json(result);
+
+  const waitingRoomName = `waiting-${userId}`;
+  const token = generateToken(waitingRoomName, userId);
+  res.json({
+    token,
+    url: getLiveKitUrl(),
+    roomName: waitingRoomName,
+    matched: false,
+    userId,
+    message: result.message,
+  });
 });
 
+// ============================
+// /api/status (re-attempt on poll for fallback)
+// ============================
 app.get('/api/status/:userId', requireAuth, async (req: AuthedRequest, res) => {
   const userId = req.params.userId;
-  if (userId !== req.userId) {
-    return res.status(403).json({ error: 'forbidden' });
-  }
+  if (userId !== req.userId) return res.status(403).json({ error: 'forbidden' });
+
   if (userRooms[userId]) {
     const { roomName, matchedUserId } = userRooms[userId];
     delete userRooms[userId];
     const token = generateToken(roomName, userId);
     return res.json({ matched: true, token, roomName, url: getLiveKitUrl(), partnerId: matchedUserId });
   }
+
+  // إعادة محاولة المطابقة (قد يكون fallback 30s قد انتهى)
+  const queued = getQueuedUser(userId);
+  if (queued) {
+    const { data: userWallet } = await supabase.from('wallets').select('role').eq('user_id', userId).maybeSingle();
+    if (userWallet && (userWallet.role === 'host' || userWallet.role === 'user')) {
+      const result = await attemptMatch(
+        userId,
+        userWallet.role,
+        queued.myCountry,
+        queued.myLanguage,
+        queued.wantCountry,
+        queued.wantLanguage
+      );
+      if (result.matched) return res.json(result);
+    }
+  }
+
   res.json({ matched: false });
 });
 
@@ -211,9 +271,9 @@ app.post('/api/cancel', requireAuth, async (req: AuthedRequest, res) => {
   res.json({ success: cancelMatch(userId) });
 });
 
-// ==========================================
-// HEARTBEAT — charges complete minutes only
-// ==========================================
+// ============================
+// HEARTBEAT
+// ============================
 app.post('/api/call/heartbeat', requireAuth, async (req: AuthedRequest, res) => {
   const { roomName } = req.body;
   const userId = req.userId!;
@@ -225,14 +285,12 @@ app.post('/api/call/heartbeat', requireAuth, async (req: AuthedRequest, res) => 
     .eq('room_name', roomName)
     .eq('status', 'ongoing')
     .maybeSingle();
-
   if (!session) return res.json({ ok: false });
   if (session.caller_id !== userId && session.host_id !== userId) {
     return res.status(403).json({ error: 'not in this room' });
   }
 
   const completeMinutes = Math.floor((Date.now() - new Date(session.start_time).getTime()) / 60000);
-
   const { data: ticks } = await supabase
     .from('call_billing_ticks')
     .select('minute_index')
@@ -241,21 +299,14 @@ app.post('/api/call/heartbeat', requireAuth, async (req: AuthedRequest, res) => 
 
   for (let i = 0; i < completeMinutes; i++) {
     if (charged.has(i)) continue;
-    await supabase.rpc('settle_call_charge', {
-      p_session_id: session.id,
-      p_minute_index: i,
-    });
+    await supabase.rpc('settle_call_charge', { p_session_id: session.id, p_minute_index: i });
   }
   res.json({ ok: true });
 });
 
-// ==========================================
-// LEAVE — settles any remaining minutes
-// ==========================================
 app.post('/api/leave', requireAuth, async (req: AuthedRequest, res) => {
   const { roomName } = req.body;
   if (!roomName) return res.status(400).json({ error: 'roomName required' });
-
   try {
     await settleSessionAllMinutes(roomName);
     removeRoom(roomName);
@@ -266,9 +317,9 @@ app.post('/api/leave', requireAuth, async (req: AuthedRequest, res) => {
   }
 });
 
-// ==========================================
+// ============================
 // ONBOARD & ADMIN
-// ==========================================
+// ============================
 app.post('/api/onboard', requireAuth, async (req: AuthedRequest, res) => {
   const userId = req.userId!;
   try {
@@ -302,14 +353,10 @@ app.post('/api/admin/evaluate', requireAuth, requireAdmin, async (req: AuthedReq
   } catch { res.status(500).json({ error: 'Failed' }); }
 });
 
-// ==========================================
-// GIFT — atomic via SQL
-// ==========================================
 app.post('/api/gift', requireAuth, async (req: AuthedRequest, res) => {
   const { roomName, giftId, costCoins } = req.body;
   const senderId = req.userId!;
   if (!roomName || !giftId || !costCoins) return res.status(400).json({ error: 'Missing fields' });
-
   try {
     const { data: session } = await supabase
       .from('call_sessions')
@@ -318,19 +365,14 @@ app.post('/api/gift', requireAuth, async (req: AuthedRequest, res) => {
       .eq('status', 'ongoing')
       .maybeSingle();
     if (!session) return res.status(404).json({ error: 'No ongoing session' });
-
     const receiverId = session.caller_id === senderId ? session.host_id : session.caller_id;
-
     const { data } = await supabase.rpc('send_gift_atomic', {
       p_sender: senderId,
       p_receiver: receiverId,
       p_cost: costCoins,
       p_gift_id: giftId,
     });
-
-    if (!data?.ok) {
-      return res.status(400).json({ error: data?.reason || 'failed' });
-    }
+    if (!data?.ok) return res.status(400).json({ error: data?.reason || 'failed' });
     res.json({ success: true, earned: data.earned });
   } catch (error) {
     console.error('Gift error:', error);
@@ -338,14 +380,10 @@ app.post('/api/gift', requireAuth, async (req: AuthedRequest, res) => {
   }
 });
 
-// ==========================================
-// MESSAGE — atomic via SQL (host free)
-// ==========================================
 app.post('/api/message/send', requireAuth, async (req: AuthedRequest, res) => {
   const { receiverId, content } = req.body;
   const senderId = req.userId!;
   if (!receiverId || !content) return res.status(400).json({ error: 'Missing fields' });
-
   try {
     const { data } = await supabase.rpc('send_message_atomic', {
       p_sender: senderId,
@@ -353,14 +391,12 @@ app.post('/api/message/send', requireAuth, async (req: AuthedRequest, res) => {
       p_content: content,
       p_cost: 5,
     });
-
     if (!data?.ok) {
       const msg = data?.reason === 'insufficient'
         ? 'رصيدك غير كافٍ لإرسال رسالة (تكلفة الرسالة 5 عملات)'
         : data?.reason || 'Failed to send message';
       return res.status(400).json({ error: msg });
     }
-
     res.json({ success: true, newBalance: data.newBalance, free: !!data.free });
   } catch (error) {
     console.error('Message Error:', error);
@@ -368,54 +404,38 @@ app.post('/api/message/send', requireAuth, async (req: AuthedRequest, res) => {
   }
 });
 
-// ==========================================
-// TOPUP — protected
-// ==========================================
 app.post('/api/topup', requireAuth, async (req: AuthedRequest, res) => {
   const { amountUsd, coins } = req.body;
   const userId = req.userId!;
   if (!amountUsd || !coins) return res.status(400).json({ error: 'Missing fields' });
   if (coins <= 0 || coins > 100000) return res.status(400).json({ error: 'Invalid coin amount' });
-
   try {
     const { data: wallet } = await supabase.from('wallets').select('balance_coins').eq('user_id', userId).single();
     if (!wallet) return res.status(404).json({ error: 'Wallet not found' });
-
     await supabase.from('wallets').update({ balance_coins: wallet.balance_coins + coins }).eq('user_id', userId);
     await supabase.from('ledger_entries').insert([{ wallet_id: userId, amount_coins: coins, entry_type: 'top_up' }]);
     await supabase.from('topup_transactions').insert([{ user_id: userId, amount_usd: amountUsd, coins_added: coins }]);
-
     res.json({ success: true, message: 'تم شحن الرصيد بنجاح!' });
-  } catch {
-    res.status(500).json({ error: 'Failed to topup' });
-  }
+  } catch { res.status(500).json({ error: 'Failed to topup' }); }
 });
 
-// ==========================================
-// ADMIN LEVELS & FINANCIALS
-// ==========================================
 app.post('/api/admin/evaluate-levels', requireAuth, requireAdmin, async (req, res) => {
   try {
     const { data: hosts } = await supabase.from('wallets').select('user_id, total_earned_coins').eq('role', 'host');
     if (!hosts) return res.status(404).json({ error: 'No hosts found' });
-
     const { data: sessions } = await supabase.from('call_sessions').select('host_id, duration_seconds').eq('status', 'completed');
-
     let updatedCount = 0;
     for (const host of hosts) {
-      const hostSessions = sessions?.filter(s => s.host_id === host.user_id) || [];
+      const hostSessions = sessions?.filter((s) => s.host_id === host.user_id) || [];
       const totalHours = hostSessions.reduce((sum, s) => sum + (s.duration_seconds || 0), 0) / 3600;
       const earned = host.total_earned_coins || 0;
-
       let newLevel = 1, newRate = 0.45;
       if (earned >= 50000 && totalHours >= 30) { newLevel = 4; newRate = 0.55; }
       else if (earned >= 20000 && totalHours >= 10) { newLevel = 3; newRate = 0.50; }
       else if (earned >= 5000 && totalHours >= 2) { newLevel = 2; newRate = 0.48; }
-
       await supabase.from('wallets').update({ level: newLevel, commission_rate: newRate }).eq('user_id', host.user_id);
       updatedCount++;
     }
-
     res.json({ success: true, message: `تم تقييم ${updatedCount} مضيفة.` });
   } catch (error) {
     console.error('Evaluate Levels Error:', error);
@@ -427,33 +447,29 @@ app.get('/api/admin/financials', requireAuth, requireAdmin, async (req, res) => 
   try {
     const { data: wallets } = await supabase.from('wallets').select('balance_coins, total_earned_coins, role');
     const totalWalletBalance = wallets?.reduce((sum, w) => sum + w.balance_coins, 0) || 0;
-    const totalHostEarnings = wallets?.filter(w => w.role === 'host').reduce((sum, w) => sum + w.total_earned_coins, 0) || 0;
-
+    const totalHostEarnings = wallets?.filter((w) => w.role === 'host').reduce((sum, w) => sum + w.total_earned_coins, 0) || 0;
     const { data: calls } = await supabase.from('call_sessions').select('platform_fee_coins');
     const callPlatformRevenue = calls?.reduce((sum, c) => sum + (c.platform_fee_coins || 0), 0) || 0;
-
     const { data: gifts } = await supabase.from('ledger_entries').select('amount_coins, entry_type').in('entry_type', ['gift_sent', 'gift_received']);
-    const giftSent = gifts?.filter(l => l.entry_type === 'gift_sent').reduce((s, l) => s + Math.abs(l.amount_coins), 0) || 0;
-    const giftRecv = gifts?.filter(l => l.entry_type === 'gift_received').reduce((s, l) => s + l.amount_coins, 0) || 0;
+    const giftSent = gifts?.filter((l) => l.entry_type === 'gift_sent').reduce((s, l) => s + Math.abs(l.amount_coins), 0) || 0;
+    const giftRecv = gifts?.filter((l) => l.entry_type === 'gift_received').reduce((s, l) => s + l.amount_coins, 0) || 0;
     const giftPlatformRevenue = giftSent - giftRecv;
-
     const { data: msgs } = await supabase.from('ledger_entries').select('amount_coins, entry_type').in('entry_type', ['message_charge', 'message_earning']);
-    const msgSent = msgs?.filter(l => l.entry_type === 'message_charge').reduce((s, l) => s + Math.abs(l.amount_coins), 0) || 0;
-    const msgRecv = msgs?.filter(l => l.entry_type === 'message_earning').reduce((s, l) => s + l.amount_coins, 0) || 0;
+    const msgSent = msgs?.filter((l) => l.entry_type === 'message_charge').reduce((s, l) => s + Math.abs(l.amount_coins), 0) || 0;
+    const msgRecv = msgs?.filter((l) => l.entry_type === 'message_earning').reduce((s, l) => s + l.amount_coins, 0) || 0;
     const msgPlatformRevenue = msgSent - msgRecv;
-
     const { data: topups } = await supabase.from('topup_transactions').select('amount_usd');
     const totalTopupUsd = topups?.reduce((sum, t) => sum + t.amount_usd, 0) || 0;
-
-    const totalPlatformRevenue = callPlatformRevenue + giftPlatformRevenue + msgPlatformRevenue;
-
     res.json({
-      totalWalletBalance, totalHostEarnings, totalPlatformRevenue,
-      totalTopupUsd, callPlatformRevenue, giftPlatformRevenue, msgPlatformRevenue,
+      totalWalletBalance,
+      totalHostEarnings,
+      totalPlatformRevenue: callPlatformRevenue + giftPlatformRevenue + msgPlatformRevenue,
+      totalTopupUsd,
+      callPlatformRevenue,
+      giftPlatformRevenue,
+      msgPlatformRevenue,
     });
-  } catch {
-    res.status(500).json({ error: 'Failed to fetch financials' });
-  }
+  } catch { res.status(500).json({ error: 'Failed to fetch financials' }); }
 });
 
 app.get('/health', (req, res) => res.json({ status: 'ok' }));
