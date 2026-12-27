@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "../../../utils/supabaseClient";
+import { authedFetch } from "../../../utils/authedFetch";
 
 export default function ChatPage() {
   const params = useParams();
@@ -39,17 +40,11 @@ export default function ChatPage() {
       .select("*")
       .or(`and(sender_id.eq.${userId},receiver_id.eq.${friendId}),and(sender_id.eq.${friendId},receiver_id.eq.${userId})`)
       .order("created_at", { ascending: true });
-
-    if (data) {
-      setMessages(data);
-      scrollToBottom();
-    }
+    if (data) { setMessages(data); scrollToBottom(); }
   };
 
   const scrollToBottom = () => {
-    setTimeout(() => {
-      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-    }, 100);
+    setTimeout(() => { messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }); }, 100);
   };
 
   useEffect(() => {
@@ -58,12 +53,7 @@ export default function ChatPage() {
 
     const initChat = async () => {
       const { data: { session: currentSession } } = await supabase.auth.getSession();
-
-      if (!currentSession) {
-        router.push("/client");
-        return;
-      }
-
+      if (!currentSession) { router.push("/client"); return; }
       if (!isMounted) return;
 
       setSession(currentSession);
@@ -73,29 +63,23 @@ export default function ChatPage() {
 
       channel = supabase
         .channel(`chat_${currentSession.user.id}_${friendId}`)
-        .on(
-          "postgres_changes",
-          { event: "INSERT", schema: "public", table: "messages" },
-          (payload) => {
-            const newMsg = payload.new;
-            if (
-              (newMsg.sender_id === currentSession.user.id && newMsg.receiver_id === friendId) ||
-              (newMsg.sender_id === friendId && newMsg.receiver_id === currentSession.user.id)
-            ) {
-              setMessages((prev) => [...prev, newMsg]);
-              scrollToBottom();
-
-              if (newMsg.receiver_id === currentSession.user.id) {
-                fetchWallet(currentSession.user.id);
-              }
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, (payload) => {
+          const newMsg = payload.new;
+          if (
+            (newMsg.sender_id === currentSession.user.id && newMsg.receiver_id === friendId) ||
+            (newMsg.sender_id === friendId && newMsg.receiver_id === currentSession.user.id)
+          ) {
+            setMessages((prev) => [...prev, newMsg]);
+            scrollToBottom();
+            if (newMsg.receiver_id === currentSession.user.id) {
+              fetchWallet(currentSession.user.id);
             }
           }
-        )
+        })
         .subscribe();
     };
 
     initChat();
-
     return () => {
       isMounted = false;
       if (channel) supabase.removeChannel(channel);
@@ -106,7 +90,6 @@ export default function ChatPage() {
     e.preventDefault();
     if (!newMessage.trim() || !session?.user?.id || isSending) return;
 
-    // فحص الرصيد للزبائن فقط
     if (!isHost && wallet && wallet.balance_coins < messageCost) {
       alert(`رصيدك غير كافٍ. تكلفة الرسالة ${messageCost} عملات.`);
       return;
@@ -118,37 +101,23 @@ export default function ChatPage() {
 
     try {
       const url = API_URL ? `${API_URL}/api/message/send` : `/api/message/send`;
-
-      const res = await fetch(url, {
+      const res = await authedFetch(url, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "ngrok-skip-browser-warning": "true",
-        },
-        body: JSON.stringify({
-          senderId: session.user.id,
-          receiverId: friendId,
-          content: messageContent,
-        }),
+        body: JSON.stringify({ receiverId: friendId, content: messageContent }),
       });
 
-      // فحص نوع الاستجابة قبل قراءة JSON
       const contentType = res.headers.get("content-type") || "";
       let data: any = null;
-
       if (contentType.includes("application/json")) {
         data = await res.json();
       } else {
         const text = await res.text();
         console.error("Non-JSON response:", res.status, text.slice(0, 300));
-        if (res.status === 404) {
-          throw new Error("خدمة الرسائل غير متوفرة حاليًا. حاول لاحقًا.");
-        }
-        throw new Error("الخادم لم يُرجع استجابة صالحة (قد يكون نائمًا، حاول مرة أخرى).");
+        if (res.status === 404) throw new Error("خدمة الرسائل غير متوفرة حاليًا.");
+        throw new Error("الخادم لم يُرجع استجابة صالحة.");
       }
 
-      if (!res.ok) throw new Error(data?.error || `خطأ في الخادم (${res.status})`);
-
+      if (!res.ok) throw new Error(data?.error || `خطأ (${res.status})`);
       fetchWallet(session.user.id);
     } catch (err: any) {
       alert(err.message);
@@ -159,11 +128,7 @@ export default function ChatPage() {
   };
 
   if (!session || !friendProfile) {
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-gray-900 text-white">
-        جاري التحميل...
-      </div>
-    );
+    return <div className="flex items-center justify-center min-h-screen bg-gray-900 text-white">جاري التحميل...</div>;
   }
 
   return (
@@ -179,9 +144,7 @@ export default function ChatPage() {
           <div>
             <h2 className="font-bold">{friendProfile.username || "صديق"}</h2>
             <p className="text-xs text-gray-400">
-              {isHost
-                ? "محادثة مجانية (حساب مضيفة)"
-                : `محادثة مدفوعة (${messageCost} عملات للرسالة)`}
+              {isHost ? "محادثة مجانية (حساب مضيفة)" : `محادثة مدفوعة (${messageCost} عملات للرسالة)`}
             </p>
           </div>
         </div>
@@ -206,11 +169,7 @@ export default function ChatPage() {
                 }`}
               >
                 <p>{msg.content}</p>
-                <span
-                  className={`text-[10px] mt-1 block ${
-                    isMe ? "text-blue-200 text-left" : "text-gray-400 text-right"
-                  }`}
-                >
+                <span className={`text-[10px] mt-1 block ${isMe ? "text-blue-200 text-left" : "text-gray-400 text-right"}`}>
                   {new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                 </span>
               </div>

@@ -15,11 +15,31 @@ function periodKey(type: string) {
   return start.toISOString().slice(0, 10);
 }
 
+async function getAuthedHost(req: NextRequest): Promise<{ userId: string } | { error: string; status: number }> {
+  const auth = req.headers.get("authorization");
+  if (!auth?.startsWith("Bearer ")) return { error: "unauthorized", status: 401 };
+
+  const token = auth.slice(7);
+  const { data: { user }, error } = await supabaseAdmin.auth.getUser(token);
+  if (error || !user) return { error: "invalid token", status: 401 };
+
+  const { data: wallet } = await supabaseAdmin
+    .from("wallets")
+    .select("role")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (wallet?.role !== "host") return { error: "only hosts", status: 403 };
+
+  return { userId: user.id };
+}
+
 export async function GET(req: NextRequest) {
-  const hostId = req.nextUrl.searchParams.get("hostId");
-  if (!hostId) {
-    return NextResponse.json({ error: "missing hostId" }, { status: 400 });
+  const auth = await getAuthedHost(req);
+  if ("error" in auth) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
+  const hostId = auth.userId;
 
   const { data: missions } = await supabaseAdmin
     .from("host_missions")
@@ -34,9 +54,7 @@ export async function GET(req: NextRequest) {
 
   const result = (missions || []).map((m: any) => {
     const key = periodKey(m.type);
-    const p = (progress || []).find(
-      (x: any) => x.mission_id === m.id && x.period_key === key
-    );
+    const p = (progress || []).find((x: any) => x.mission_id === m.id && x.period_key === key);
     return {
       ...m,
       current: p?.current ?? 0,
@@ -49,17 +67,30 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  try {
-    const {
-      hostId,
-      missionId,
-      periodKey: key,
-      rewardCoins,
-    } = await req.json();
+  const auth = await getAuthedHost(req);
+  if ("error" in auth) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+  const hostId = auth.userId;
 
-    if (!hostId || !missionId || !key || !rewardCoins) {
+  try {
+    const { missionId, periodKey: key } = await req.json();
+    if (!missionId || !key) {
       return NextResponse.json({ error: "missing params" }, { status: 400 });
     }
+
+    // 🔒 Fetch reward from DB (do NOT trust client)
+    const { data: mission } = await supabaseAdmin
+      .from("host_missions")
+      .select("reward_coins")
+      .eq("id", missionId)
+      .eq("active", true)
+      .maybeSingle();
+
+    if (!mission) {
+      return NextResponse.json({ error: "mission not found" }, { status: 404 });
+    }
+    const rewardCoins = mission.reward_coins;
 
     const { data: progress } = await supabaseAdmin
       .from("host_mission_progress")
@@ -73,11 +104,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "not claimable" }, { status: 400 });
     }
 
+    // Mark claimed
     await supabaseAdmin
       .from("host_mission_progress")
       .update({ claimed: true, claimed_at: new Date().toISOString() })
       .eq("id", progress.id);
 
+    // Add coins atomically (read + update)
     const { data: wallet } = await supabaseAdmin
       .from("wallets")
       .select("balance_coins, total_earned_coins")
@@ -91,6 +124,14 @@ export async function POST(req: NextRequest) {
         total_earned_coins: (wallet?.total_earned_coins || 0) + rewardCoins,
       })
       .eq("user_id", hostId);
+
+    await supabaseAdmin.from("ledger_entries").insert([
+      {
+        wallet_id: hostId,
+        amount_coins: rewardCoins,
+        entry_type: "mission_reward",
+      },
+    ]);
 
     return NextResponse.json({ ok: true, added: rewardCoins });
   } catch (e: any) {
