@@ -1,8 +1,8 @@
 import express from 'express';
 import cors from 'cors';
-import crypto from 'crypto';
 import { v4 as uuidv4 } from 'uuid';
 import dotenv from 'dotenv';
+import { WebhookReceiver } from 'livekit-server-sdk';
 import { generateToken, getLiveKitUrl } from './token';
 import { findMatch, cancelMatch, trackRoom, removeRoom, getStats } from './matching';
 import { supabase } from './supabase';
@@ -36,22 +36,12 @@ const corsOptions = {
 app.use(cors(corsOptions));
 
 // ==========================================
-// LiveKit webhook (needs raw body BEFORE json)
+// LiveKit Webhook Receiver (official SDK)
 // ==========================================
-function verifyLiveKitSignature(rawBody: Buffer, authHeader: string, apiSecret: string): boolean {
-  if (!authHeader || !authHeader.startsWith('Bearer ')) return false;
-  const token = authHeader.slice(7);
-  const parts = token.split('.');
-  if (parts.length !== 3) return false;
-  const [header, payload, signature] = parts;
-  const data = `${header}.${payload}`;
-  const expected = crypto.createHmac('sha256', apiSecret).update(data).digest('base64url');
-  try {
-    return crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
-  } catch {
-    return false;
-  }
-}
+const webhookReceiver = new WebhookReceiver(
+  process.env.LIVEKIT_API_KEY!,
+  process.env.LIVEKIT_API_SECRET!
+);
 
 async function settleSessionAllMinutes(roomName: string) {
   const { data: session } = await supabase
@@ -86,29 +76,31 @@ async function settleSessionAllMinutes(roomName: string) {
     .eq('id', session.id);
 }
 
-app.post('/api/webhooks/livekit', express.raw({ type: '*/*' }), async (req, res) => {
-  try {
-    const auth = (req.headers['authorization'] as string) || '';
-    const secret = process.env.LIVEKIT_API_SECRET || '';
-    if (!verifyLiveKitSignature(req.body as Buffer, auth, secret)) {
-      console.log('[WEBHOOK] invalid signature');
-      return res.status(401).json({ error: 'invalid signature' });
+// Raw body needed for signature verification
+app.post(
+  '/api/webhooks/livekit',
+  express.raw({ type: '*/*' }),
+  async (req, res) => {
+    try {
+      const rawBody = (req.body as Buffer).toString('utf8');
+      const authHeader = req.get('Authorization') || '';
+
+      const event = await webhookReceiver.receive(rawBody, authHeader);
+
+      console.log('[WEBHOOK]', event.event, event.room?.name);
+
+      if (event.event === 'room_finished' || event.event === 'participant_left') {
+        const roomName = event.room?.name;
+        if (roomName) await settleSessionAllMinutes(roomName);
+      }
+
+      res.json({ ok: true });
+    } catch (e: any) {
+      console.error('[WEBHOOK ERROR]', e?.message || e);
+      res.status(401).json({ error: e?.message || 'invalid webhook' });
     }
-
-    const event = JSON.parse((req.body as Buffer).toString());
-    console.log('[WEBHOOK]', event.event, event.room?.name);
-
-    if (event.event === 'room_finished' || event.event === 'participant_left') {
-      const roomName = event.room?.name;
-      if (roomName) await settleSessionAllMinutes(roomName);
-    }
-
-    res.json({ ok: true });
-  } catch (e: any) {
-    console.error('[WEBHOOK ERROR]', e);
-    res.status(500).json({ error: e.message });
   }
-});
+);
 
 // ==========================================
 // JSON body parser for everything else
