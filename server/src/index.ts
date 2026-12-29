@@ -179,9 +179,6 @@ async function attemptMatch(
   });
 }
 
-// ============================
-// /api/match
-// ============================
 app.post('/api/match', requireAuth, async (req: AuthedRequest, res) => {
   const userId = req.userId!;
   const { wantCountry, wantLanguage } = req.body || {};
@@ -231,9 +228,6 @@ app.post('/api/match', requireAuth, async (req: AuthedRequest, res) => {
   });
 });
 
-// ============================
-// /api/status (re-attempt on poll for fallback)
-// ============================
 app.get('/api/status/:userId', requireAuth, async (req: AuthedRequest, res) => {
   const userId = req.params.userId;
   if (userId !== req.userId) return res.status(403).json({ error: 'forbidden' });
@@ -245,7 +239,6 @@ app.get('/api/status/:userId', requireAuth, async (req: AuthedRequest, res) => {
     return res.json({ matched: true, token, roomName, url: getLiveKitUrl(), partnerId: matchedUserId });
   }
 
-  // إعادة محاولة المطابقة (قد يكون fallback 30s قد انتهى)
   const queued = getQueuedUser(userId);
   if (queued) {
     const { data: userWallet } = await supabase.from('wallets').select('role').eq('user_id', userId).maybeSingle();
@@ -271,9 +264,6 @@ app.post('/api/cancel', requireAuth, async (req: AuthedRequest, res) => {
   res.json({ success: cancelMatch(userId) });
 });
 
-// ============================
-// HEARTBEAT
-// ============================
 app.post('/api/call/heartbeat', requireAuth, async (req: AuthedRequest, res) => {
   const { roomName } = req.body;
   const userId = req.userId!;
@@ -317,9 +307,6 @@ app.post('/api/leave', requireAuth, async (req: AuthedRequest, res) => {
   }
 });
 
-// ============================
-// ONBOARD & ADMIN
-// ============================
 app.post('/api/onboard', requireAuth, async (req: AuthedRequest, res) => {
   const userId = req.userId!;
   try {
@@ -353,33 +340,80 @@ app.post('/api/admin/evaluate', requireAuth, requireAdmin, async (req: AuthedReq
   } catch { res.status(500).json({ error: 'Failed' }); }
 });
 
+// ============================================
+// GIFT — السعر من قاعدة البيانات (آمن)
+// ============================================
 app.post('/api/gift', requireAuth, async (req: AuthedRequest, res) => {
-  const { roomName, giftId, costCoins } = req.body;
+  const { roomName, giftId } = req.body;
   const senderId = req.userId!;
-  if (!roomName || !giftId || !costCoins) return res.status(400).json({ error: 'Missing fields' });
+
+  if (!roomName || !giftId) {
+    return res.status(400).json({ error: 'Missing fields' });
+  }
+
   try {
+    // 1) اقرأ سعر الهدية من جدول gifts (لا نثق بالعميل)
+    const { data: gift } = await supabase
+      .from('gifts')
+      .select('cost_coins, icon')
+      .eq('id', giftId)
+      .eq('active', true)
+      .maybeSingle();
+
+    if (!gift) {
+      return res.status(400).json({ error: 'هدية غير صالحة' });
+    }
+
+    const serverCost = gift.cost_coins;
+
+    // 2) تأكد من وجود جلسة نشطة
     const { data: session } = await supabase
       .from('call_sessions')
       .select('caller_id, host_id')
       .eq('room_name', roomName)
       .eq('status', 'ongoing')
       .maybeSingle();
-    if (!session) return res.status(404).json({ error: 'No ongoing session' });
+
+    if (!session) {
+      return res.status(404).json({ error: 'لا توجد جلسة نشطة' });
+    }
+
     const receiverId = session.caller_id === senderId ? session.host_id : session.caller_id;
+
+    // 3) نفّذ التحويل الذري بالسعر الرسمي
     const { data } = await supabase.rpc('send_gift_atomic', {
       p_sender: senderId,
       p_receiver: receiverId,
-      p_cost: costCoins,
+      p_cost: serverCost,
       p_gift_id: giftId,
     });
-    if (!data?.ok) return res.status(400).json({ error: data?.reason || 'failed' });
-    res.json({ success: true, earned: data.earned });
+
+    if (!data?.ok) {
+      const reason = data?.reason;
+      const message =
+        reason === 'insufficient'
+          ? 'رصيدك غير كافٍ لإرسال هذه الهدية'
+          : reason === 'sender_not_found'
+          ? 'المحفظة غير موجودة'
+          : 'فشل إرسال الهدية';
+      return res.status(400).json({ error: message });
+    }
+
+    res.json({
+      success: true,
+      earned: data.earned,
+      charged: serverCost,
+      icon: gift.icon,
+    });
   } catch (error) {
     console.error('Gift error:', error);
     res.status(500).json({ error: 'Internal Server Error' });
   }
 });
 
+// ============================================
+// MESSAGE
+// ============================================
 app.post('/api/message/send', requireAuth, async (req: AuthedRequest, res) => {
   const { receiverId, content } = req.body;
   const senderId = req.userId!;
