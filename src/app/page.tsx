@@ -3,21 +3,22 @@
 import Link from "next/link";
 import AdminGateLogo from "../components/AdminGateLogo";
 import HeroAnimation from "../components/HeroAnimation";
+import { useLang } from "../i18n";
 
 export default function HomePage() {
+  const { t } = useLang();
+
   return (
     <main
       dir="rtl"
       className="min-h-screen w-full overflow-x-hidden bg-gradient-to-b from-black via-slate-950 to-neutral-950 text-white flex flex-col items-center justify-between px-4 py-8 select-none relative"
     >
-      {/* هالات خلفية خفيفة */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute -top-32 -right-24 w-80 h-80 rounded-full bg-blue-600/20 blur-3xl animate-pulse" />
         <div className="absolute -bottom-32 -left-24 w-80 h-80 rounded-full bg-fuchsia-600/20 blur-3xl animate-pulse" />
       </div>
 
       <div className="relative w-full max-w-md text-center mt-1">
-        {/* أنيميشن شخصين يتحدثان (بدون وجوه واضحة) */}
         <HeroAnimation />
 
         <AdminGateLogo className="inline-block mb-2 px-2">
@@ -29,18 +30,17 @@ export default function HomePage() {
               |
             </span>
             <span className="text-3xl sm:text-4xl md:text-5xl font-black text-blue-400 drop-shadow-[0_4px_14px_rgba(96,165,250,0.4)]">
-              مولاتي
+              {t("app_arabic")}
             </span>
           </div>
         </AdminGateLogo>
 
         <p className="text-sm sm:text-base text-slate-400 tracking-wide">
-          منصة التواصل المرئي العشوائي
+          {t("app_tagline")}
         </p>
       </div>
 
       <div className="relative w-full max-w-md flex flex-col gap-6 my-7">
-        {/* البطاقة الزرقاء - الزبائن */}
         <Link
           href="/client"
           className="group relative overflow-hidden flex flex-col items-center justify-center text-center p-7 rounded-3xl border border-blue-400/40 bg-gradient-to-br from-blue-700/90 via-blue-800/80 to-indigo-900/95 shadow-[0_10px_0_#1e3a8a,0_20px_40px_rgba(0,0,0,0.6)] active:translate-y-[8px] active:shadow-[0_2px_0_#1e3a8a,0_6px_14px_rgba(0,0,0,0.4)] transition-all duration-150 hover:border-blue-300/70"
@@ -52,14 +52,13 @@ export default function HomePage() {
             </svg>
           </div>
           <h2 className="relative text-2xl font-black text-blue-50 drop-shadow-[0_2px_0_rgba(0,0,0,0.5)]">
-            دخول الزبائن
+            {t("client_portal_title")}
           </h2>
           <p className="relative text-sm text-blue-200/80 mt-2 font-medium">
-            ابحث عن شريك محادثة الآن
+            {t("client_portal_desc")}
           </p>
         </Link>
 
-        {/* البطاقة الوردية - المضيفات */}
         <Link
           href="/host"
           className="group relative overflow-hidden flex flex-col items-center justify-center text-center p-7 rounded-3xl border border-pink-400/50 bg-gradient-to-br from-pink-700/90 via-fuchsia-800/80 to-purple-900/95 shadow-[0_10px_0_#831843,0_20px_40px_rgba(0,0,0,0.6)] active:translate-y-[8px] active:shadow-[0_2px_0_#831843,0_6px_14px_rgba(0,0,0,0.4)] transition-all duration-150 hover:border-pink-300/70"
@@ -71,24 +70,22 @@ export default function HomePage() {
             </svg>
           </div>
           <h2 className="relative text-2xl font-black text-pink-50 drop-shadow-[0_2px_0_rgba(0,0,0,0.5)]">
-            بوابة المضيفات
+            {t("host_portal_title")}
           </h2>
           <p className="relative text-sm text-pink-200/80 mt-2 font-medium">
-            ابدئي في استقبال المكالمات واكسبي الأرباح
+            {t("host_portal_desc")}
           </p>
         </Link>
       </div>
 
       <div className="relative text-center pb-2 space-y-1">
         <p className="text-[11px] text-slate-500">
-          بدخولك فإنك توافق على{" "}
+          {t("terms_prefix")}{" "}
           <Link href="/terms" className="text-slate-400 underline hover:text-slate-300">
-            الشروط والأحكام
+            {t("terms_link")}
           </Link>
         </p>
-        <p className="text-[11px] text-slate-600">
-          Mawlaty | مولاتي — جميع الحقوق محفوظة
-        </p>
+        <p className="text-[11px] text-slate-600">{t("all_rights")}</p>
       </div>
     </main>
   );

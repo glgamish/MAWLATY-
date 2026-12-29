@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Cairo } from "next/font/google";
 import "./globals.css";
+import { LanguageProvider } from "../i18n";
 
 const cairo = Cairo({
   subsets: ["arabic", "latin"],
@@ -11,7 +12,7 @@ const cairo = Cairo({
 
 export const metadata: Metadata = {
   title: "Mawlaty | مولاتي",
-  description: "منصة التواصل المرئي العشوائي",
+  description: "Random video chat platform",
 };
 
 export default function RootLayout({
@@ -21,7 +22,9 @@ export default function RootLayout({
 }) {
   return (
     <html lang="ar" dir="rtl" className={cairo.variable}>
-      <body className={`${cairo.className} antialiased`}>{children}</body>
+      <body className={`${cairo.className} antialiased`}>
+        <LanguageProvider>{children}</LanguageProvider>
+      </body>
     </html>
   );
 }

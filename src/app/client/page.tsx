@@ -7,6 +7,7 @@ import { useSequentialRoomConnectDisconnect } from "@livekit/components-react";
 import { supabase } from "../../utils/supabaseClient";
 import AdminGateLogo from "../../components/AdminGateLogo";
 import { authedFetch } from "../../utils/authedFetch";
+import { useLang } from "../../i18n";
 
 const COUNTRIES = [
   "السعودية","مصر","الأردن","سوريا","العراق","الإمارات","الكويت","قطر","البحرين","عُمان",
@@ -33,6 +34,8 @@ interface Gift {
 
 export default function ClientPortal() {
   const router = useRouter();
+  const { t, translateServerError } = useLang();
+
   const [session, setSession] = useState<any>(null);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [email, setEmail] = useState("");
@@ -71,7 +74,6 @@ export default function ClientPortal() {
   const { connect, disconnect } = useSequentialRoomConnectDisconnect(room);
   const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
 
-  // تحميل تفضيلات الفلتر من localStorage
   useEffect(() => {
     if (typeof window !== "undefined") {
       setWantCountry(localStorage.getItem("mawlaty_filter_country") || "");
@@ -86,19 +88,14 @@ export default function ClientPortal() {
     }
   }, [wantCountry, wantLanguage]);
 
-  // 🔹 تحميل قائمة الهدايا من قاعدة البيانات عبر /api/gifts
   useEffect(() => {
     if (!API_URL) return;
     (async () => {
       try {
         const res = await fetch(`${API_URL}/api/gifts`);
         const data = await res.json();
-        if (Array.isArray(data?.gifts)) {
-          setGifts(data.gifts);
-        }
-      } catch (e) {
-        console.error("gifts fetch error:", e);
-      }
+        if (Array.isArray(data?.gifts)) setGifts(data.gifts);
+      } catch (e) { console.error("gifts fetch error:", e); }
     })();
   }, [API_URL]);
 
@@ -191,10 +188,10 @@ export default function ClientPortal() {
       const { error } = await supabase.from("friends")
         .insert([{ user_id: session.user.id, friend_id: partnerId, status: "pending" }]);
       if (error) {
-        if (error.code === "23505") alert("لقد أرسلت طلب صداقة بالفعل!");
+        if (error.code === "23505") alert(t("add_friend_exists"));
         else throw error;
-      } else { alert("تم إرسال طلب الصداقة بنجاح!"); setFriendStatus("pending"); }
-    } catch { alert("حدث خطأ أثناء إرسال الطلب."); }
+      } else { alert(t("add_friend_sent")); setFriendStatus("pending"); }
+    } catch { alert(t("add_friend_error")); }
   };
 
   useEffect(() => {
@@ -219,8 +216,7 @@ export default function ClientPortal() {
     if (!token || !roomName || !session?.user?.id) return;
     const beat = setInterval(() => {
       authedFetch(`${API_URL}/api/call/heartbeat`, {
-        method: "POST",
-        body: JSON.stringify({ roomName }),
+        method: "POST", body: JSON.stringify({ roomName }),
       }).catch(() => {});
     }, 30000);
     return () => clearInterval(beat);
@@ -231,7 +227,7 @@ export default function ClientPortal() {
     const connectToRoom = async () => {
       try {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          alert("متصفحك يمنع الوصول للكاميرا.");
+          alert(t("camera_blocked"));
           return;
         }
         await connect(livekitUrl, token);
@@ -242,7 +238,7 @@ export default function ClientPortal() {
         if (localVideoTrack && localVideoRef.current) localVideoTrack.attach(localVideoRef.current);
       } catch (err: any) {
         console.error("Failed to connect or enable camera:", err);
-        alert(`سبب المشكلة: ${err.name} - ${err.message}`);
+        alert(`${t("problem_reason")} ${err.name} - ${err.message}`);
       }
     };
     connectToRoom();
@@ -277,8 +273,8 @@ export default function ClientPortal() {
     e.preventDefault();
     setAuthError("");
     if (!isLogin) {
-      if (password !== confirmPassword) { setAuthError("كلمتا المرور غير متطابقتين"); return; }
-      if (username.trim().length < 2) { setAuthError("الرجاء إدخال اسم مستعار"); return; }
+      if (password !== confirmPassword) { setAuthError(t("auth_passwords_mismatch")); return; }
+      if (username.trim().length < 2) { setAuthError(t("auth_nickname_short")); return; }
     }
     setAuthBusy(true);
     try {
@@ -293,7 +289,7 @@ export default function ClientPortal() {
             id: data.user.id, username: username.trim(), updated_at: new Date().toISOString(),
           });
         }
-        alert("تم إنشاء الحساب! جاري تسجيل الدخول...");
+        alert(t("auth_signup_success"));
         setIsLogin(true);
       }
     } catch (error: any) { setAuthError(error.message); }
@@ -312,12 +308,12 @@ export default function ClientPortal() {
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to match");
+      if (!res.ok) throw new Error(translateServerError(data.error) || "Failed to match");
       if (data.matched) {
         setToken(data.token); setRoomName(data.roomName); setLivekitUrl(data.url);
         if (data.partnerId) setPartnerId(data.partnerId);
       } else { setIsWaiting(true); }
-    } catch (err: any) { alert(`عذراً: ${err.message}`); }
+    } catch (err: any) { alert(`${t("error_prefix")} ${err.message}`); }
     finally { setIsMatching(false); }
   };
 
@@ -346,18 +342,15 @@ export default function ClientPortal() {
     playGiftSound();
     try {
       const res = await authedFetch(`${API_URL}/api/gift`, {
-        method: "POST",
-        body: JSON.stringify({ roomName, giftId }),
+        method: "POST", body: JSON.stringify({ roomName, giftId }),
       });
       const data = await res.json();
       if (data.success) {
         const payload = JSON.stringify({ type: "gift", icon: data.icon || icon });
         room.localParticipant.publishData(new TextEncoder().encode(payload), { reliable: true });
         if (session?.user?.id) fetchWallet(session.user.id);
-      } else {
-        alert(`فشل الإرسال: ${data.error || "خطأ"}`);
-      }
-    } catch { alert("حدث خطأ في الاتصال"); }
+      } else alert(`${t("gift_failed")} ${translateServerError(data.error) || t("error")}`);
+    } catch { alert(t("connection_error")); }
   };
 
   const handleDisconnect = async () => {
@@ -375,7 +368,7 @@ export default function ClientPortal() {
   };
 
   if (isAuthLoading) {
-    return (<div className="flex items-center justify-center min-h-screen bg-gray-900 text-white">جاري التحميل...</div>);
+    return (<div className="flex items-center justify-center min-h-screen bg-gray-900 text-white">{t("loading")}</div>);
   }
 
   if (!session) {
@@ -384,44 +377,44 @@ export default function ClientPortal() {
         <div className="w-full max-w-sm flex justify-start mb-4">
           <button type="button" onClick={() => router.push("/")}
             className="text-sm bg-gray-800 hover:bg-gray-700 border border-gray-700 px-4 py-2 rounded-lg font-bold">
-            ← رجوع لاختيار البوابة
+            {t("back_to_portal")}
           </button>
         </div>
-        <AdminGateLogo text="Mawlaty | مولاتي" colorClass="text-blue-400" />
+        <AdminGateLogo text={`Mawlaty | ${t("app_arabic")}`} colorClass="text-blue-400" />
         <div className="w-full max-w-sm bg-gray-800/90 backdrop-blur rounded-2xl shadow-2xl border border-blue-500/30 overflow-hidden">
           <div className="flex">
             <button type="button" onClick={() => { setIsLogin(true); setAuthError(""); }}
               className={`flex-1 py-4 font-bold transition-colors ${isLogin ? "bg-blue-600 text-white" : "bg-gray-900 text-gray-400 hover:bg-gray-800"}`}>
-              دخول
+              {t("login_tab")}
             </button>
             <button type="button" onClick={() => { setIsLogin(false); setAuthError(""); }}
               className={`flex-1 py-4 font-bold transition-colors ${!isLogin ? "bg-blue-600 text-white" : "bg-gray-900 text-gray-400 hover:bg-gray-800"}`}>
-              تسجيل جديد
+              {t("signup_tab")}
             </button>
           </div>
           <form onSubmit={handleAuth} className="flex flex-col gap-3 p-6">
             {authError && <p className="text-red-400 text-sm bg-red-950/50 p-2 rounded-lg">{authError}</p>}
             {!isLogin && (
-              <input type="text" placeholder="الاسم المستعار" required value={username} onChange={(e) => setUsername(e.target.value)}
+              <input type="text" placeholder={t("nickname_placeholder")} required value={username} onChange={(e) => setUsername(e.target.value)}
                 className="p-3 rounded-lg bg-gray-700 text-white outline-none focus:ring-2 focus:ring-blue-500" />
             )}
-            <input type="email" placeholder="البريد الإلكتروني" required value={email} onChange={(e) => setEmail(e.target.value)}
+            <input type="email" placeholder={t("email_placeholder")} required value={email} onChange={(e) => setEmail(e.target.value)}
               className="p-3 rounded-lg bg-gray-700 text-white outline-none focus:ring-2 focus:ring-blue-500" />
-            <input type="password" placeholder="كلمة المرور" required value={password} onChange={(e) => setPassword(e.target.value)}
+            <input type="password" placeholder={t("password_placeholder")} required value={password} onChange={(e) => setPassword(e.target.value)}
               className="p-3 rounded-lg bg-gray-700 text-white outline-none focus:ring-2 focus:ring-blue-500" />
             {!isLogin && (
-              <input type="password" placeholder="تأكيد كلمة المرور" required value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}
+              <input type="password" placeholder={t("confirm_password_placeholder")} required value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}
                 className="p-3 rounded-lg bg-gray-700 text-white outline-none focus:ring-2 focus:ring-blue-500" />
             )}
             {isLogin && (
-              <button type="button" onClick={() => alert("ميزة استعادة كلمة المرور ستُضاف قريبًا")}
+              <button type="button" onClick={() => alert(t("forgot_password_soon"))}
                 className="text-xs text-blue-400 self-start hover:underline">
-                نسيت كلمة المرور؟
+                {t("forgot_password")}
               </button>
             )}
             <button type="submit" disabled={authBusy}
               className="mt-2 p-3 bg-blue-600 rounded-xl font-black text-lg shadow-[0_5px_0_#1d4ed8] active:shadow-[0_0px_0_#1d4ed8] active:translate-y-[5px] hover:bg-blue-500 disabled:opacity-50">
-              {authBusy ? "جاري التنفيذ..." : isLogin ? "تسجيل الدخول" : "إنشاء الحساب"}
+              {authBusy ? t("processing") : isLogin ? t("login_button") : t("signup_button")}
             </button>
           </form>
         </div>
@@ -439,27 +432,27 @@ export default function ClientPortal() {
           <div className="flex items-center gap-2 bg-gray-900 px-3 py-2 rounded-xl border border-yellow-600/40">
             <span className="text-2xl">🪙</span>
             <div className="flex flex-col leading-tight">
-              <span className="text-[10px] text-gray-400">رصيدك</span>
+              <span className="text-[10px] text-gray-400">{t("balance_label")}</span>
               <span className="text-lg md:text-xl font-black text-yellow-400">{wallet?.balance_coins || 0}</span>
             </div>
           </div>
           <button type="button" onClick={() => setOverlayUrl("/store")}
             className="text-xs md:text-sm bg-yellow-600 px-3 py-2 rounded-lg hover:bg-yellow-700 font-bold text-black shadow-lg">
-            شحن 🛒
+            {t("topup_btn")}
           </button>
         </div>
         <div className="flex flex-wrap items-center gap-2 md:gap-4">
           <button type="button" onClick={() => setOverlayUrl("/friends")}
             className="text-xs md:text-sm bg-green-600 px-3 py-2 rounded-lg hover:bg-green-700 transition-colors">
-            الأصدقاء 👥
+            {t("friends_btn")}
           </button>
           <button type="button" onClick={() => setOverlayUrl("/profile")}
             className="text-xs md:text-sm bg-blue-600 px-3 py-2 rounded-lg hover:bg-blue-700 transition-colors">
-            الملف
+            {t("profile_btn")}
           </button>
           <button onClick={() => { handleDisconnect(); supabase.auth.signOut(); }}
             className="text-xs md:text-sm bg-red-600 px-3 py-2 rounded-lg hover:bg-red-700">
-            خروج
+            {t("logout_btn")}
           </button>
         </div>
       </div>
@@ -468,7 +461,7 @@ export default function ClientPortal() {
         className="text-2xl md:text-3xl font-black mb-6 bg-gradient-to-r from-violet-400 to-blue-400 bg-clip-text text-transparent"
         style={{ marginTop: "calc(6rem + env(safe-area-inset-top, 24px))" }}
       >
-        Mawlaty | مولاتي
+        Mawlaty | {t("app_arabic")}
       </h1>
 
       {!token ? (
@@ -477,38 +470,38 @@ export default function ClientPortal() {
             <>
               <div className="w-16 h-16 border-4 border-yellow-500/40 border-t-yellow-400 rounded-full animate-spin" />
               <p className="text-yellow-400 text-base md:text-lg animate-pulse font-bold">
-                ⏳ في غرفة الانتظار... جاري البحث عن شريك
+                {t("waiting_title")}
               </p>
               <p className="text-xs text-gray-500">
                 {wantCountry || wantLanguage
-                  ? `يُفضّل: ${wantCountry || "أي دولة"}${wantLanguage ? " - " + wantLanguage : ""}`
-                  : "بدون فلاتر"}
+                  ? `${t("waiting_prefer")} ${wantCountry || t("waiting_any_country")}${wantLanguage ? " - " + wantLanguage : ""}`
+                  : t("waiting_no_filters")}
               </p>
               <button onClick={cancelWaiting}
                 className="px-6 py-3 bg-gray-700 rounded-xl hover:bg-gray-600 font-bold shadow-[0_4px_0_#374151] active:shadow-[0_0px_0_#374151] active:translate-y-[4px]">
-                إلغاء البحث
+                {t("waiting_cancel")}
               </button>
             </>
           ) : (
             <>
-              <p className="text-gray-400 text-sm md:text-base">اضغط للبحث عن شريك محادثة عشوائي</p>
+              <p className="text-gray-400 text-sm md:text-base">{t("find_match_hint")}</p>
 
               <div className="w-full flex flex-col gap-3 bg-gray-800/60 p-4 rounded-2xl border border-gray-700">
-                <p className="text-xs text-gray-400 text-center">فلاتر اختيارية (توسيع البحث تلقائيًا بعد 30 ثانية)</p>
+                <p className="text-xs text-gray-400 text-center">{t("filters_hint")}</p>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[10px] text-gray-400 mb-1">دولة المضيفة</label>
+                    <label className="block text-[10px] text-gray-400 mb-1">{t("filter_country")}</label>
                     <select value={wantCountry} onChange={(e) => setWantCountry(e.target.value)}
                       className="w-full p-2.5 rounded-lg bg-gray-700 text-white text-sm outline-none focus:ring-2 focus:ring-blue-500">
-                      <option value="">الكل</option>
+                      <option value="">{t("filter_all")}</option>
                       {COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[10px] text-gray-400 mb-1">اللغة</label>
+                    <label className="block text-[10px] text-gray-400 mb-1">{t("filter_language")}</label>
                     <select value={wantLanguage} onChange={(e) => setWantLanguage(e.target.value)}
                       className="w-full p-2.5 rounded-lg bg-gray-700 text-white text-sm outline-none focus:ring-2 focus:ring-blue-500">
-                      <option value="">الكل</option>
+                      <option value="">{t("filter_all")}</option>
                       {LANGUAGES.map((l) => <option key={l} value={l}>{l}</option>)}
                     </select>
                   </div>
@@ -517,14 +510,16 @@ export default function ClientPortal() {
 
               <button onClick={startMatching} disabled={isMatching}
                 className="w-full px-10 py-5 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-2xl hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50 font-black text-xl shadow-[0_8px_0_#1e3a8a,0_12px_20px_rgba(59,130,246,0.35)] active:shadow-[0_0px_0_#1e3a8a,0_4px_8px_rgba(59,130,246,0.2)] active:translate-y-[8px] transition-all">
-                {isMatching ? "جاري البحث..." : "Find Match"}
+                {isMatching ? t("find_match_searching") : t("find_match_btn")}
               </button>
             </>
           )}
         </div>
       ) : (
         <div className="flex flex-col items-center relative w-full px-2 md:px-0">
-          <p className="mb-4 text-sm md:text-base text-green-400 font-bold">Connected: {roomName}</p>
+          <p className="mb-4 text-sm md:text-base text-green-400 font-bold">
+            {t("connected_room")} {roomName}
+          </p>
 
           {partnerProfile && (
             <div className="absolute top-0 right-2 md:right-0 bg-gray-800/95 p-3 md:p-4 rounded-xl flex flex-col items-end gap-2 z-20 shadow-lg border border-gray-600">
@@ -532,9 +527,9 @@ export default function ClientPortal() {
                 <img src={partnerProfile.avatar_url || "https://via.placeholder.com/50"} alt="Avatar"
                   className="w-10 h-10 md:w-12 md:h-12 rounded-full object-cover border-2 border-blue-500" />
                 <div className="text-right">
-                  <p className="font-bold text-sm md:text-lg">{partnerProfile.username || "مستخدم مجهول"}</p>
+                  <p className="font-bold text-sm md:text-lg">{partnerProfile.username || t("anonymous_user")}</p>
                   <p className="text-[10px] md:text-xs text-gray-400">
-                    {partnerProfile.country || ""} · {partnerProfile.language || ""}
+                    {t("hobbies_label")} {partnerProfile.hobbies || t("hobbies_unknown")}
                   </p>
                 </div>
               </div>
@@ -544,7 +539,7 @@ export default function ClientPortal() {
                   : friendStatus === "pending" ? "bg-yellow-600/20 text-yellow-400 border-yellow-500/50 cursor-not-allowed"
                   : "bg-green-600/20 text-green-400 border-green-500/50 cursor-not-allowed"
                 }`}>
-                {friendStatus === "none" ? "+ إضافة كصديق" : friendStatus === "pending" ? "تم إرسال الطلب" : "صديق مقرب"}
+                {friendStatus === "none" ? t("add_friend") : friendStatus === "pending" ? t("add_friend_requested") : t("friend_close")}
               </button>
             </div>
           )}
@@ -557,7 +552,7 @@ export default function ClientPortal() {
               }`}>
               <video ref={remoteVideoRef} autoPlay playsInline className="w-full h-full object-cover" />
               <span className="absolute bottom-2 left-2 text-xs bg-black/60 px-2 py-1 rounded pointer-events-none">
-                {partnerProfile?.username || "Partner"}
+                {partnerProfile?.username || t("partner_fallback")}
               </span>
             </div>
             <div onClick={() => setIsLocalMain(true)}
@@ -566,28 +561,29 @@ export default function ClientPortal() {
                 : "bottom-3 right-3 w-28 h-36 md:w-40 md:h-52 z-20 rounded-lg border-2 border-blue-500 shadow-xl"
               }`}>
               <video ref={localVideoRef} autoPlay playsInline muted className="w-full h-full object-cover" />
-              <span className="absolute bottom-2 left-2 text-xs bg-black/60 px-2 py-1 rounded pointer-events-none">You</span>
+              <span className="absolute bottom-2 left-2 text-xs bg-black/60 px-2 py-1 rounded pointer-events-none">{t("you_label")}</span>
             </div>
             <button type="button" onClick={() => setIsLocalMain((prev) => !prev)}
               className="absolute top-3 left-3 z-30 bg-black/70 hover:bg-black/90 text-white text-xs md:text-sm px-3 py-2 rounded-full border border-gray-600 shadow">
-              🔄 تبديل
+              {t("switch_view")}
             </button>
             <div className="absolute top-3 right-3 z-30 flex gap-2">
               <button type="button" onClick={toggleCamera}
+                title={cameraOn ? t("cam_off") : t("cam_on")}
                 className={`w-10 h-10 rounded-full flex items-center justify-center shadow ${cameraOn ? "bg-gray-800/80" : "bg-red-600"}`}>
                 🎥
               </button>
               <button type="button" onClick={toggleMic}
+                title={micOn ? t("mic_off") : t("mic_on")}
                 className={`w-10 h-10 rounded-full flex items-center justify-center shadow ${micOn ? "bg-gray-800/80" : "bg-red-600"}`}>
                 🎤
               </button>
             </div>
           </div>
 
-          {/* شريط الهدايا الديناميكي من قاعدة البيانات */}
           <div className="flex flex-wrap gap-2 md:gap-4 mt-6 md:mt-8 bg-gray-800/90 p-2 md:p-4 rounded-2xl shadow-lg border border-gray-700 justify-center max-w-full">
             {gifts.length === 0 ? (
-              <span className="text-xs text-gray-500 px-2">جاري تحميل الهدايا...</span>
+              <span className="text-xs text-gray-500 px-2">{t("gifts_loading")}</span>
             ) : (
               gifts.map((g, idx) => {
                 const pal = GIFT_PALETTE[idx % GIFT_PALETTE.length];
@@ -598,11 +594,9 @@ export default function ClientPortal() {
                     <button
                       onClick={() => sendGift(g.id, g.icon)}
                       className={`relative w-12 h-12 md:w-16 md:h-16 text-2xl md:text-3xl ${pal.bg} rounded-xl shadow-[0_4px_0_${pal.sh}] active:shadow-[0_0px_0_${pal.sh}] active:translate-y-[4px] transition-all ${
-                        isTop
-                          ? "ring-2 ring-yellow-400 ring-offset-2 ring-offset-gray-800 shadow-[0_0_18px_rgba(234,179,8,0.55)]"
-                          : isSecond
-                          ? "ring-1 ring-yellow-500/60 shadow-[0_0_12px_rgba(234,179,8,0.35)]"
-                          : ""
+                        isTop ? "ring-2 ring-yellow-400 ring-offset-2 ring-offset-gray-800 shadow-[0_0_18px_rgba(234,179,8,0.55)]"
+                        : isSecond ? "ring-1 ring-yellow-500/60 shadow-[0_0_12px_rgba(234,179,8,0.35)]"
+                        : ""
                       }`}
                       title={g.name}
                     >
@@ -619,7 +613,7 @@ export default function ClientPortal() {
 
           <button onClick={handleDisconnect}
             className="mt-6 md:mt-8 px-8 py-3 bg-red-600 rounded-xl font-bold shadow-[0_5px_0_#991b1b] active:shadow-[0_0px_0_#991b1b] active:translate-y-[5px] hover:bg-red-500 w-full md:w-auto">
-            Disconnect
+            {t("disconnect_btn")}
           </button>
         </div>
       )}
@@ -632,10 +626,12 @@ export default function ClientPortal() {
           >
             <button type="button" onClick={() => window.history.back()}
               className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg font-bold">
-              ← رجوع للمكالمة
+              {t("back_to_call")}
             </button>
             <span className="text-sm text-gray-300 font-bold">
-              {overlayUrl === "/store" ? "الشحن" : overlayUrl === "/profile" ? "الملف الشخصي" : "الأصدقاء"}
+              {overlayUrl === "/store" ? t("overlay_store")
+                : overlayUrl === "/profile" ? t("overlay_profile")
+                : t("overlay_friends")}
             </span>
           </div>
           <iframe src={overlayUrl} className="flex-1 w-full border-0 bg-gray-900" allow="camera; microphone"

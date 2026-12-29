@@ -9,15 +9,18 @@ import AdminGateLogo from "../../components/AdminGateLogo";
 import HostFaceVerify from "../../components/HostFaceVerify";
 import { BeautyVideoProcessor, BeautyPreset } from "../../utils/beautyProcessor";
 import { authedFetch } from "../../utils/authedFetch";
-
-const BEAUTY_PRESETS: { value: BeautyPreset; label: string }[] = [
-  { value: "none", label: "بدون" },
-  { value: "soft", label: "تنعيم" },
-  { value: "glow", label: "إشراق" },
-];
+import { useLang } from "../../i18n";
 
 export default function HostPortal() {
   const router = useRouter();
+  const { t, translateServerError } = useLang();
+
+  const beautyPresets: { value: BeautyPreset; label: string }[] = [
+    { value: "none", label: t("beauty_none") },
+    { value: "soft", label: t("beauty_soft") },
+    { value: "glow", label: t("beauty_glow") },
+  ];
+
   const [session, setSession] = useState<any>(null);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [email, setEmail] = useState("");
@@ -60,7 +63,6 @@ export default function HostPortal() {
 
   const room = useMemo(() => new Room(), []);
   const { connect, disconnect } = useSequentialRoomConnectDisconnect(room);
-
   const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
 
   const hideOldOverlayButton = (doc: Document) => {
@@ -104,8 +106,7 @@ export default function HostPortal() {
       if (data.role === "host" && data.onboarding_status === "approved" && !dailyLoginSentRef.current) {
         dailyLoginSentRef.current = true;
         authedFetch(`${API_URL}/api/missions/event`, {
-          method: "POST",
-          body: JSON.stringify({ event: "daily_login" }),
+          method: "POST", body: JSON.stringify({ event: "daily_login" }),
         }).catch(() => {});
       }
     } else {
@@ -140,10 +141,10 @@ export default function HostPortal() {
       const { error } = await supabase.from("friends")
         .insert([{ user_id: session.user.id, friend_id: partnerId, status: "pending" }]);
       if (error) {
-        if (error.code === "23505") alert("لقد أرسلت طلب صداقة بالفعل!");
+        if (error.code === "23505") alert(t("add_friend_exists"));
         else throw error;
-      } else { alert("تم إرسال طلب الصداقة بنجاح!"); setFriendStatus("pending"); }
-    } catch { alert("حدث خطأ أثناء إرسال الطلب."); }
+      } else { alert(t("add_friend_sent")); setFriendStatus("pending"); }
+    } catch { alert(t("add_friend_error")); }
   };
 
   useEffect(() => {
@@ -167,17 +168,15 @@ export default function HostPortal() {
   useEffect(() => {
     if (!isWaiting) { setStandbySeconds(0); return; }
     setStandbySeconds(0);
-    const t = setInterval(() => setStandbySeconds((s) => s + 1), 1000);
-    return () => clearInterval(t);
+    const tt = setInterval(() => setStandbySeconds((s) => s + 1), 1000);
+    return () => clearInterval(tt);
   }, [isWaiting]);
 
-  // 🔹 Heartbeat
   useEffect(() => {
     if (!token || !roomName || !session?.user?.id) return;
     const beat = setInterval(() => {
       authedFetch(`${API_URL}/api/call/heartbeat`, {
-        method: "POST",
-        body: JSON.stringify({ roomName }),
+        method: "POST", body: JSON.stringify({ roomName }),
       }).catch(() => {});
     }, 30000);
     return () => clearInterval(beat);
@@ -196,7 +195,7 @@ export default function HostPortal() {
     const connectToRoom = async () => {
       try {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          alert("متصفحك يمنع الوصول للكاميرا.");
+          alert(t("camera_blocked"));
           return;
         }
         await connect(livekitUrl, token);
@@ -207,7 +206,7 @@ export default function HostPortal() {
         if (localVideoTrack && localVideoRef.current) localVideoTrack.attach(localVideoRef.current);
       } catch (err: any) {
         console.error("Failed to connect or enable camera:", err);
-        alert(`سبب المشكلة: ${err.name} - ${err.message}`);
+        alert(`${t("problem_reason")} ${err.name} - ${err.message}`);
       }
     };
     connectToRoom();
@@ -219,11 +218,9 @@ export default function HostPortal() {
       if (track.kind === Track.Kind.Video && remoteVideoRef.current) track.attach(remoteVideoRef.current);
       else if (track.kind === Track.Kind.Audio) track.attach();
     };
-
     const handleLocalTrackPublished = async (pub: any) => {
       if (!pub.track || pub.track.kind !== Track.Kind.Video) return;
       if (localVideoRef.current) pub.track.attach(localVideoRef.current);
-
       if (pub.source === Track.Source.Camera && typeof pub.track.setProcessor === "function") {
         try {
           const processor = new BeautyVideoProcessor();
@@ -237,7 +234,6 @@ export default function HostPortal() {
         } catch (e) { console.error("[Beauty] processor apply failed:", e); }
       }
     };
-
     room.on(RoomEvent.TrackSubscribed, handleTrackSubscribed);
     room.on(RoomEvent.LocalTrackPublished, handleLocalTrackPublished);
     return () => {
@@ -256,8 +252,7 @@ export default function HostPortal() {
           if (session?.user?.id) {
             fetchWallet(session.user.id);
             authedFetch(`${API_URL}/api/missions/event`, {
-              method: "POST",
-              body: JSON.stringify({ event: "gift_received", amount: 1 }),
+              method: "POST", body: JSON.stringify({ event: "gift_received", amount: 1 }),
             }).catch(() => {});
           }
           setTimeout(() => setActiveGift(null), 2500);
@@ -280,8 +275,8 @@ export default function HostPortal() {
     e.preventDefault();
     setAuthError("");
     if (!isLogin) {
-      if (password !== confirmPassword) { setAuthError("كلمتا المرور غير متطابقتين"); return; }
-      if (username.trim().length < 2) { setAuthError("الرجاء إدخال اسم مستعار"); return; }
+      if (password !== confirmPassword) { setAuthError(t("auth_passwords_mismatch")); return; }
+      if (username.trim().length < 2) { setAuthError(t("auth_nickname_short")); return; }
     }
     setAuthBusy(true);
     try {
@@ -296,7 +291,7 @@ export default function HostPortal() {
             id: data.user.id, username: username.trim(), updated_at: new Date().toISOString(),
           });
         }
-        alert("تم إنشاء الحساب! جاري تسجيل الدخول...");
+        alert(t("auth_signup_success"));
         setIsLogin(true);
       }
     } catch (error: any) { setAuthError(error.message); }
@@ -308,10 +303,9 @@ export default function HostPortal() {
     setIsSubmitting(true);
     try {
       const res = await authedFetch(`${API_URL}/api/onboard`, {
-        method: "POST",
-        body: JSON.stringify({}),
+        method: "POST", body: JSON.stringify({}),
       });
-      if (res.ok) { alert("تم إرسال طلبك للإدارة بنجاح!"); fetchWallet(session.user.id); }
+      if (res.ok) { alert(t("host_apply_success")); fetchWallet(session.user.id); }
     } catch (err) { console.error(err); }
     finally { setIsSubmitting(false); }
   };
@@ -321,8 +315,7 @@ export default function HostPortal() {
     setIsMatching(true);
     try {
       const res = await authedFetch(`${API_URL}/api/match`, {
-        method: "POST",
-        body: JSON.stringify({}),
+        method: "POST", body: JSON.stringify({}),
       });
       if (!res.ok) throw new Error("Failed to match");
       const data = await res.json();
@@ -330,15 +323,14 @@ export default function HostPortal() {
         setToken(data.token); setRoomName(data.roomName); setLivekitUrl(data.url);
         if (data.partnerId) setPartnerId(data.partnerId);
       } else { setIsWaiting(true); }
-    } catch (err: any) { alert(`حدث خطأ: ${err.message}`); }
+    } catch (err: any) { alert(`${t("error_prefix")} ${err.message}`); }
     finally { setIsMatching(false); }
   };
 
   const cancelWaiting = async () => {
     if (session?.user?.id) {
       await authedFetch(`${API_URL}/api/cancel`, {
-        method: "POST",
-        body: JSON.stringify({}),
+        method: "POST", body: JSON.stringify({}),
       }).catch(() => {});
     }
     setIsWaiting(false);
@@ -355,8 +347,7 @@ export default function HostPortal() {
       const durationSec = (Date.now() - callStartRef.current) / 1000;
       if (durationSec > 60) {
         authedFetch(`${API_URL}/api/missions/event`, {
-          method: "POST",
-          body: JSON.stringify({ event: "call_completed", amount: 1 }),
+          method: "POST", body: JSON.stringify({ event: "call_completed", amount: 1 }),
         }).catch(() => {});
       }
     }
@@ -372,8 +363,7 @@ export default function HostPortal() {
     if (roomName) {
       try {
         await authedFetch(`${API_URL}/api/leave`, {
-          method: "POST",
-          body: JSON.stringify({ roomName }),
+          method: "POST", body: JSON.stringify({ roomName }),
         });
         if (session?.user?.id) fetchWallet(session.user.id);
       } catch (err) { console.error(err); }
@@ -390,7 +380,7 @@ export default function HostPortal() {
   };
 
   if (isAuthLoading) {
-    return (<div className="flex items-center justify-center min-h-screen bg-gray-900 text-white">جاري التحميل...</div>);
+    return (<div className="flex items-center justify-center min-h-screen bg-gray-900 text-white">{t("loading")}</div>);
   }
 
   if (!session) {
@@ -399,57 +389,44 @@ export default function HostPortal() {
         <div className="w-full max-w-sm flex justify-start mb-4">
           <button type="button" onClick={() => router.push("/")}
             className="text-sm bg-gray-800 hover:bg-gray-700 border border-gray-700 px-4 py-2 rounded-lg font-bold">
-            ← رجوع لاختيار البوابة
+            {t("back_to_portal")}
           </button>
         </div>
-
-        <AdminGateLogo text="Mawlaty | مولاتي" colorClass="text-pink-400" />
-
+        <AdminGateLogo text={`Mawlaty | ${t("app_arabic")}`} colorClass="text-pink-400" />
         <div className="w-full max-w-sm bg-gray-800/90 backdrop-blur rounded-2xl shadow-2xl border border-pink-500/30 overflow-hidden">
           <div className="flex">
             <button type="button" onClick={() => { setIsLogin(true); setAuthError(""); }}
               className={`flex-1 py-4 font-bold transition-colors ${isLogin ? "bg-pink-600 text-white" : "bg-gray-900 text-gray-400 hover:bg-gray-800"}`}>
-              دخول
+              {t("login_tab")}
             </button>
             <button type="button" onClick={() => { setIsLogin(false); setAuthError(""); }}
               className={`flex-1 py-4 font-bold transition-colors ${!isLogin ? "bg-pink-600 text-white" : "bg-gray-900 text-gray-400 hover:bg-gray-800"}`}>
-              تسجيل جديد
+              {t("signup_tab")}
             </button>
           </div>
-
           <form onSubmit={handleAuth} className="flex flex-col gap-3 p-6">
             {authError && <p className="text-red-400 text-sm bg-red-950/50 p-2 rounded-lg">{authError}</p>}
-
             {!isLogin && (
-              <input type="text" placeholder="الاسم المستعار" required
-                value={username} onChange={(e) => setUsername(e.target.value)}
+              <input type="text" placeholder={t("nickname_placeholder")} required value={username} onChange={(e) => setUsername(e.target.value)}
                 className="p-3 rounded-lg bg-gray-700 text-white outline-none focus:ring-2 focus:ring-pink-500" />
             )}
-
-            <input type="email" placeholder="البريد الإلكتروني" required
-              value={email} onChange={(e) => setEmail(e.target.value)}
+            <input type="email" placeholder={t("email_placeholder")} required value={email} onChange={(e) => setEmail(e.target.value)}
               className="p-3 rounded-lg bg-gray-700 text-white outline-none focus:ring-2 focus:ring-pink-500" />
-
-            <input type="password" placeholder="كلمة المرور" required
-              value={password} onChange={(e) => setPassword(e.target.value)}
+            <input type="password" placeholder={t("password_placeholder")} required value={password} onChange={(e) => setPassword(e.target.value)}
               className="p-3 rounded-lg bg-gray-700 text-white outline-none focus:ring-2 focus:ring-pink-500" />
-
             {!isLogin && (
-              <input type="password" placeholder="تأكيد كلمة المرور" required
-                value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}
+              <input type="password" placeholder={t("confirm_password_placeholder")} required value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}
                 className="p-3 rounded-lg bg-gray-700 text-white outline-none focus:ring-2 focus:ring-pink-500" />
             )}
-
             {isLogin && (
-              <button type="button" onClick={() => alert("ميزة استعادة كلمة المرور ستُضاف قريبًا")}
+              <button type="button" onClick={() => alert(t("forgot_password_soon"))}
                 className="text-xs text-pink-400 self-start hover:underline">
-                نسيت كلمة المرور؟
+                {t("forgot_password")}
               </button>
             )}
-
             <button type="submit" disabled={authBusy}
               className="mt-2 p-3 bg-pink-600 rounded-xl font-black text-lg shadow-[0_5px_0_#be185d] active:shadow-[0_0px_0_#be185d] active:translate-y-[5px] hover:bg-pink-500 disabled:opacity-50">
-              {authBusy ? "جاري التنفيذ..." : isLogin ? "تسجيل الدخول" : "إنشاء الحساب"}
+              {authBusy ? t("processing") : isLogin ? t("login_button") : t("signup_button")}
             </button>
           </form>
         </div>
@@ -462,21 +439,20 @@ export default function HostPortal() {
       <main className="flex flex-col items-center justify-center min-h-screen bg-gradient-to-b from-black via-slate-950 to-neutral-950 text-white p-4">
         <div className="bg-gray-800 p-8 rounded-2xl shadow-xl border border-gray-700 text-center max-w-md w-full">
           <span className="text-6xl mb-4 block">🌟</span>
-          <h2 className="text-2xl font-bold mb-4">هل تريدين الانضمام كمضيفة؟</h2>
-          <p className="text-gray-400 mb-6">انضمي إلى فريقنا، استقبلي مكالمات، وأربحي أموالاً حقيقية.</p>
+          <h2 className="text-2xl font-bold mb-4">{t("host_apply_title")}</h2>
+          <p className="text-gray-400 mb-6">{t("host_apply_desc")}</p>
           <button onClick={() => setShowFaceVerify(true)} disabled={isSubmitting}
             className="w-full py-3 bg-pink-600 rounded-xl font-bold hover:bg-pink-700 disabled:opacity-50 shadow-[0_5px_0_#be185d] active:shadow-[0_0px_0_#be185d] active:translate-y-[5px]">
-            {isSubmitting ? "جاري الإرسال..." : "التحقق من الوجه والتقديم كمضيفة"}
+            {isSubmitting ? t("processing") : t("host_apply_btn")}
           </button>
 
           {showFaceVerify && (
-            <HostFaceVerify
-              onCancel={() => setShowFaceVerify(false)}
+            <HostFaceVerify onCancel={() => setShowFaceVerify(false)}
               onVerified={async () => { setShowFaceVerify(false); await handleApply(); }} />
           )}
 
           <button onClick={() => supabase.auth.signOut()} className="mt-4 text-sm text-gray-400 hover:text-white">
-            تسجيل خروج
+            {t("host_logout_btn")}
           </button>
         </div>
       </main>
@@ -488,11 +464,11 @@ export default function HostPortal() {
       <main className="flex flex-col items-center justify-center min-h-screen bg-gradient-to-b from-black via-slate-950 to-neutral-950 text-white p-4">
         <div className="bg-gray-800 p-8 rounded-2xl shadow-xl border border-yellow-500/30 text-center max-w-md w-full">
           <span className="text-6xl mb-4 block animate-pulse">⏳</span>
-          <h2 className="text-2xl font-bold mb-4 text-yellow-400">طلبك قيد المراجعة</h2>
-          <p className="text-gray-400 mb-6">سيتواصل معك فريق الإدارة قريباً.</p>
+          <h2 className="text-2xl font-bold mb-4 text-yellow-400">{t("host_pending_title")}</h2>
+          <p className="text-gray-400 mb-6">{t("host_pending_desc")}</p>
           <button onClick={() => supabase.auth.signOut()}
             className="w-full py-3 bg-gray-700 rounded-xl font-bold hover:bg-gray-600">
-            تسجيل خروج
+            {t("host_logout_btn")}
           </button>
         </div>
       </main>
@@ -516,39 +492,39 @@ export default function HostPortal() {
             <div className="flex items-center gap-2 bg-gray-900 px-3 py-2 rounded-xl border border-yellow-600/40">
               <span className="text-2xl">🪙</span>
               <div className="flex flex-col leading-tight">
-                <span className="text-[10px] text-gray-400">قابل للسحب</span>
+                <span className="text-[10px] text-gray-400">{t("withdrawable_balance")}</span>
                 <span className="text-lg md:text-xl font-black text-yellow-400">{wallet?.balance_coins || 0}</span>
               </div>
             </div>
             <div className="flex items-center gap-2 bg-gray-900 px-3 py-2 rounded-xl border border-green-600/40">
               <span className="text-2xl">💰</span>
               <div className="flex flex-col leading-tight">
-                <span className="text-[10px] text-gray-400">إجمالي الأرباح</span>
+                <span className="text-[10px] text-gray-400">{t("total_earned")}</span>
                 <span className="text-lg md:text-xl font-black text-green-400">{wallet?.total_earned_coins || 0}</span>
               </div>
             </div>
             <button type="button" onClick={() => setOverlayUrl("/store")}
               className="text-xs md:text-sm bg-yellow-600 px-3 py-2 rounded-lg hover:bg-yellow-700 font-bold text-black shadow-lg">
-              شحن 🛒
+              {t("topup_btn")}
             </button>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 md:gap-3">
             <button type="button" onClick={() => setOverlayUrl("/host/missions")}
               className="text-xs md:text-sm bg-purple-600 px-3 py-2 rounded-lg hover:bg-purple-700 transition-colors">
-              المهام 🎯
+              {t("missions_btn")}
             </button>
             <button type="button" onClick={() => setOverlayUrl("/friends")}
               className="text-xs md:text-sm bg-green-600 px-3 py-2 rounded-lg hover:bg-green-700 transition-colors">
-              الأصدقاء 👥
+              {t("friends_btn")}
             </button>
             <button type="button" onClick={() => setOverlayUrl("/profile")}
               className="text-xs md:text-sm bg-pink-600 px-3 py-2 rounded-lg hover:bg-pink-700">
-              الملف
+              {t("profile_btn")}
             </button>
             <button onClick={() => { handleDisconnect(); supabase.auth.signOut(); }}
               className="text-xs md:text-sm bg-red-600 px-3 py-2 rounded-lg hover:bg-red-700">
-              خروج
+              {t("logout_btn")}
             </button>
           </div>
         </div>
@@ -557,7 +533,7 @@ export default function HostPortal() {
           className="text-2xl md:text-3xl font-black mb-6 bg-gradient-to-r from-pink-400 to-fuchsia-400 bg-clip-text text-transparent"
           style={{ marginTop: "calc(6rem + env(safe-area-inset-top, 24px))" }}
         >
-          Mawlaty | مولاتي
+          Mawlaty | {t("app_arabic")}
         </h1>
 
         {!token ? (
@@ -565,9 +541,9 @@ export default function HostPortal() {
             {isWaiting ? (
               <>
                 <div className="flex flex-col items-center gap-2 w-full bg-gray-800/70 border border-yellow-500/40 rounded-2xl p-5">
-                  <span className="text-xs text-gray-400">وضع الاستعداد</span>
+                  <span className="text-xs text-gray-400">{t("standby_online_label")}</span>
                   <p className="text-yellow-400 text-base md:text-lg font-bold animate-pulse">
-                    📡 أنتِ متصلة... بانتظار اتصال زبون
+                    {t("standby_online_msg")}
                   </p>
                   <div className="text-3xl font-black text-yellow-300 tracking-widest font-mono">
                     {fmtTime(standbySeconds)}
@@ -575,7 +551,7 @@ export default function HostPortal() {
                 </div>
                 <button onClick={cancelWaiting}
                   className="px-6 py-3 bg-gray-700 rounded-xl hover:bg-gray-600 font-bold shadow-[0_4px_0_#374151] active:shadow-[0_0px_0_#374151] active:translate-y-[4px]">
-                  إيقاف الاستعداد
+                  {t("standby_cancel")}
                 </button>
               </>
             ) : (
@@ -583,23 +559,23 @@ export default function HostPortal() {
                 <div className="flex flex-col items-center gap-2 w-full bg-gray-800/60 border border-gray-700 rounded-2xl p-4">
                   <span className="flex items-center gap-2 text-sm text-gray-300">
                     <span className="w-2.5 h-2.5 rounded-full bg-red-500" />
-                    أنتِ الآن غير متصلة
+                    {t("standby_offline")}
                   </span>
-                  <span className="text-[11px] text-gray-500">
-                    اضغطي الزر أدناه للدخول في وضع الاستعداد
-                  </span>
+                  <span className="text-[11px] text-gray-500">{t("standby_hint")}</span>
                 </div>
 
                 <button onClick={startMatching} disabled={isMatching}
                   className="w-full px-8 py-5 bg-gradient-to-r from-pink-600 to-fuchsia-600 rounded-2xl hover:from-pink-500 hover:to-fuchsia-500 disabled:opacity-50 font-black text-lg md:text-xl shadow-[0_8px_0_#9d174d,0_12px_20px_rgba(236,72,153,0.35)] active:shadow-[0_0px_0_#9d174d,0_4px_8px_rgba(236,72,153,0.2)] active:translate-y-[8px] transition-all">
-                  {isMatching ? "جاري الاتصال..." : "دخول في وضع الاستعداد"}
+                  {isMatching ? t("standby_btn_connecting") : t("standby_btn")}
                 </button>
               </>
             )}
           </div>
         ) : (
           <div className="flex flex-col items-center relative w-full px-2 md:px-0">
-            <p className="mb-4 text-sm md:text-base text-green-400 font-bold">متصل بالغرفة: {roomName}</p>
+            <p className="mb-4 text-sm md:text-base text-green-400 font-bold">
+              {t("connected_room")} {roomName}
+            </p>
 
             {partnerProfile && (
               <div className="absolute top-0 right-2 md:right-0 bg-gray-800/95 p-3 md:p-4 rounded-xl flex flex-col items-end gap-2 z-20 shadow-lg border border-gray-600">
@@ -607,8 +583,10 @@ export default function HostPortal() {
                   <img src={partnerProfile.avatar_url || "https://via.placeholder.com/50"} alt="Avatar"
                     className="w-10 h-10 md:w-12 md:h-12 rounded-full object-cover border-2 border-pink-500" />
                   <div className="text-right">
-                    <p className="font-bold text-sm md:text-lg">{partnerProfile.username || "مستخدم مجهول"}</p>
-                    <p className="text-[10px] md:text-xs text-gray-400">الهوايات: {partnerProfile.hobbies || "غير محدد"}</p>
+                    <p className="font-bold text-sm md:text-lg">{partnerProfile.username || t("anonymous_user")}</p>
+                    <p className="text-[10px] md:text-xs text-gray-400">
+                      {t("hobbies_label")} {partnerProfile.hobbies || t("hobbies_unknown")}
+                    </p>
                   </div>
                 </div>
                 <button onClick={handleAddFriend} disabled={friendStatus !== "none"}
@@ -617,7 +595,7 @@ export default function HostPortal() {
                     : friendStatus === "pending" ? "bg-yellow-600/20 text-yellow-400 border-yellow-500/50 cursor-not-allowed"
                     : "bg-green-600/20 text-green-400 border-green-500/50 cursor-not-allowed"
                   }`}>
-                  {friendStatus === "none" ? "+ إضافة كصديق" : friendStatus === "pending" ? "تم إرسال الطلب" : "صديق مقرب"}
+                  {friendStatus === "none" ? t("add_friend") : friendStatus === "pending" ? t("add_friend_requested") : t("friend_close")}
                 </button>
               </div>
             )}
@@ -630,7 +608,7 @@ export default function HostPortal() {
                 }`}>
                 <video ref={remoteVideoRef} autoPlay playsInline className="w-full h-full object-cover" />
                 <span className="absolute bottom-2 left-2 text-xs bg-black/60 px-2 py-1 rounded pointer-events-none">
-                  {partnerProfile?.username || "Client"}
+                  {partnerProfile?.username || t("client_fallback")}
                 </span>
               </div>
 
@@ -640,18 +618,18 @@ export default function HostPortal() {
                   : "bottom-3 right-3 w-28 h-36 md:w-40 md:h-52 z-20 rounded-lg border-2 border-pink-500 shadow-xl"
                 }`}>
                 <video ref={localVideoRef} autoPlay playsInline muted className="w-full h-full object-cover" />
-                <span className="absolute bottom-2 left-2 text-xs bg-black/60 px-2 py-1 rounded pointer-events-none">You</span>
+                <span className="absolute bottom-2 left-2 text-xs bg-black/60 px-2 py-1 rounded pointer-events-none">{t("you_label")}</span>
               </div>
 
               <button type="button" onClick={() => setIsLocalMain((prev) => !prev)}
                 className="absolute top-3 left-3 z-30 bg-black/70 hover:bg-black/90 text-white text-xs md:text-sm px-3 py-2 rounded-full border border-gray-600 shadow">
-                🔄 تبديل
+                {t("switch_view")}
               </button>
             </div>
 
             <div className="flex items-center gap-1.5 mt-4 bg-gray-800/80 rounded-full p-1.5 border border-gray-700">
-              <span className="text-[11px] text-gray-400 px-2">✨ فلتر</span>
-              {BEAUTY_PRESETS.map(({ value, label }) => (
+              <span className="text-[11px] text-gray-400 px-2">{t("beauty_filter_label")}</span>
+              {beautyPresets.map(({ value, label }) => (
                 <button key={value} type="button" onClick={() => changeBeauty(value)}
                   className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${
                     beautyPreset === value ? "bg-pink-600 text-white" : "bg-transparent text-gray-300 hover:bg-gray-700"
@@ -663,7 +641,7 @@ export default function HostPortal() {
 
             <button onClick={handleDisconnect}
               className="mt-5 md:mt-6 px-8 py-3 bg-red-600 rounded-xl font-bold shadow-[0_5px_0_#991b1b] active:shadow-[0_0px_0_#991b1b] active:translate-y-[5px] hover:bg-red-500 w-full md:w-auto">
-              إنهاء المكالمة
+              {t("end_call")}
             </button>
           </div>
         )}
@@ -676,13 +654,14 @@ export default function HostPortal() {
             >
               <button type="button" onClick={() => window.history.back()}
                 className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg font-bold">
-                ← رجوع للمكالمة
+                {t("back_to_call")}
               </button>
               <span className="text-sm text-gray-300 font-bold">
-                {overlayUrl === "/store" ? "الشحن"
-                  : overlayUrl === "/profile" ? "الملف الشخصي"
-                  : overlayUrl === "/friends" ? "الأصدقاء"
-                  : overlayUrl === "/host/missions" ? "المهام" : ""}
+                {overlayUrl === "/store" ? t("overlay_store")
+                  : overlayUrl === "/profile" ? t("overlay_profile")
+                  : overlayUrl === "/friends" ? t("overlay_friends")
+                  : overlayUrl === "/host/missions" ? t("overlay_missions")
+                  : ""}
               </span>
             </div>
             <iframe src={overlayUrl} className="flex-1 w-full border-0 bg-gray-900" allow="camera; microphone"
