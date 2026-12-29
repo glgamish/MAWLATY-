@@ -9,6 +9,7 @@ export interface WaitingUser {
 }
 
 const queue = new Map<string, WaitingUser>();
+const rooms = new Map<string, string[]>();
 const FALLBACK_TIMEOUT = 30_000; // 30 ثانية
 
 function matchScore(a: WaitingUser, b: WaitingUser): number {
@@ -96,6 +97,24 @@ export function getStats() {
   };
 }
 
+// ============================================
+// Room tracking (restored exports needed by index.ts)
+// ============================================
+export function trackRoom(roomName: string, userIds: string[]): void {
+  rooms.set(roomName, userIds);
+}
+
+export function removeRoom(roomName: string): void {
+  rooms.delete(roomName);
+}
+
+export function getRoomUsers(roomName: string): string[] {
+  return rooms.get(roomName) || [];
+}
+
+// ============================================
+// Simple async mutex for match-making
+// ============================================
 let _locked = false;
 export async function withMatchLock<T>(fn: () => Promise<T>): Promise<T> {
   while (_locked) await new Promise((r) => setTimeout(r, 5));
