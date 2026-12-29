@@ -54,6 +54,10 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       "Insufficient balance": t("srv_insufficient_balance"),
       "Invalid role for matching": t("srv_invalid_role"),
       "Waiting for suitable match": t("srv_no_match"),
+            "هذا الشخص غير متصل الآن": t("srv_partner_offline"),
+      "هذا الشخص في مكالمة حالية": t("srv_partner_busy"),
+      "يجب أن يكون الطرف الآخر من نوع مختلف": t("srv_same_role"),
+      "رصيد الزبون غير كافٍ": t("srv_client_insufficient"),
     };
     return map[serverMsg] ?? serverMsg;
   };

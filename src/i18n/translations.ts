@@ -236,6 +236,23 @@ const ar = {
   srv_insufficient_balance: "رصيد غير كافٍ",
   srv_invalid_role: "دور غير صالح للمطابقة",
   srv_no_match: "بانتظار شريك مناسب",
+    // UI improvements
+  hosts_online_now: "مضيفة متصلة الآن",
+  filters_title: "تفضيلات البحث (اختياري)",
+  wait_time_hint: "متوسط الانتظار: 8-15 ثانية",
+  featured_hosts_title: "مضيفات متصلات الآن",
+  online_badge: "متصلة",
+  connect_now: "اتصال فوري",
+  previous_chats_title: "آخر المحادثات",
+  previous_chats_empty: "ابدأ أول محادثة لك الآن",
+  previous_chats_empty_sub: "ستظهر هنا آخر المحادثات التي أجريتها",
+  reconnect_now: "إعادة اتصال",
+  direct_connecting: "جاري الاتصال...",
+  level_short: "مستوى",
+  srv_partner_offline: "هذا الشخص غير متصل الآن",
+  srv_partner_busy: "هذا الشخص في مكالمة حالية",
+  srv_same_role: "يجب أن يكون الطرف الآخر من نوع مختلف",
+  srv_client_insufficient: "رصيد الزبون غير كافٍ",
 } as const;
 
 const en: Record<keyof typeof ar, string> = {
@@ -476,6 +493,23 @@ const en: Record<keyof typeof ar, string> = {
   srv_insufficient_balance: "Insufficient balance",
   srv_invalid_role: "Invalid role for matching",
   srv_no_match: "Waiting for a suitable match",
+    // UI improvements
+  hosts_online_now: "hosts online now",
+  filters_title: "Search preferences (optional)",
+  wait_time_hint: "Average wait: 8-15 seconds",
+  featured_hosts_title: "Hosts online now",
+  online_badge: "Online",
+  connect_now: "Connect now",
+  previous_chats_title: "Recent chats",
+  previous_chats_empty: "Start your first chat now",
+  previous_chats_empty_sub: "Your recent chats will appear here",
+  reconnect_now: "Reconnect",
+  direct_connecting: "Connecting...",
+  level_short: "Lv.",
+  srv_partner_offline: "This person is offline",
+  srv_partner_busy: "This person is in a call",
+  srv_same_role: "Partner must have a different role",
+  srv_client_insufficient: "Client balance insufficient",
 };
 
 export const translations = { ar, en };

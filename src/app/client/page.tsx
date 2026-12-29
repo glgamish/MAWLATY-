@@ -32,9 +32,30 @@ interface Gift {
   cost_coins: number;
 }
 
+interface FeaturedHost {
+  id: string;
+  name: string;
+  avatar: string | null;
+  country: string | null;
+  language: string | null;
+  level: number;
+  totalEarned: number;
+  isOnline: boolean;
+}
+
+interface RecentMatch {
+  partnerId: string;
+  name: string;
+  avatar: string | null;
+  role: "user" | "host";
+  level: number;
+  isOnline: boolean;
+  lastCallAt: string;
+}
+
 export default function ClientPortal() {
   const router = useRouter();
-  const { t, translateServerError } = useLang();
+  const { t, translateServerError, locale } = useLang();
 
   const [session, setSession] = useState<any>(null);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
@@ -52,6 +73,7 @@ export default function ClientPortal() {
   const [livekitUrl, setLivekitUrl] = useState<string | null>(null);
   const [isMatching, setIsMatching] = useState(false);
   const [isWaiting, setIsWaiting] = useState(false);
+  const [directConnecting, setDirectConnecting] = useState<string | null>(null);
 
   const [partnerId, setPartnerId] = useState<string | null>(null);
   const [partnerProfile, setPartnerProfile] = useState<any>(null);
@@ -66,6 +88,9 @@ export default function ClientPortal() {
   const [wantLanguage, setWantLanguage] = useState<string>("");
 
   const [gifts, setGifts] = useState<Gift[]>([]);
+  const [onlineCount, setOnlineCount] = useState<number>(0);
+  const [featuredHosts, setFeaturedHosts] = useState<FeaturedHost[]>([]);
+  const [recentMatches, setRecentMatches] = useState<RecentMatch[]>([]);
 
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
@@ -73,6 +98,17 @@ export default function ClientPortal() {
   const room = useMemo(() => new Room(), []);
   const { connect, disconnect } = useSequentialRoomConnectDisconnect(room);
   const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
+
+  const formatRelativeTime = (iso: string) => {
+    const diff = Date.now() - new Date(iso).getTime();
+    const mins = Math.floor(diff / 60000);
+    if (mins < 1) return locale === "ar" ? "الآن" : "just now";
+    if (mins < 60) return locale === "ar" ? `منذ ${mins} د` : `${mins}m ago`;
+    const h = Math.floor(mins / 60);
+    if (h < 24) return locale === "ar" ? `منذ ${h} س` : `${h}h ago`;
+    const d = Math.floor(h / 24);
+    return locale === "ar" ? `منذ ${d} ي` : `${d}d ago`;
+  };
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -98,6 +134,36 @@ export default function ClientPortal() {
       } catch (e) { console.error("gifts fetch error:", e); }
     })();
   }, [API_URL]);
+
+  // 🔹 عدد المضيفات المتصلات + قائمة المضيفات المميزات
+  useEffect(() => {
+    if (!session?.user?.id || token || !API_URL) return;
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const res = await authedFetch(`${API_URL}/api/hosts/stats`);
+        const data = await res.json();
+        if (cancelled) return;
+        setOnlineCount(data.onlineCount || 0);
+        setFeaturedHosts(Array.isArray(data.topHosts) ? data.topHosts : []);
+      } catch {}
+    };
+    load();
+    const int = setInterval(load, 30000);
+    return () => { cancelled = true; clearInterval(int); };
+  }, [session, token, API_URL]);
+
+  // 🔹 آخر المحادثات
+  useEffect(() => {
+    if (!session?.user?.id || token || !API_URL) return;
+    (async () => {
+      try {
+        const res = await authedFetch(`${API_URL}/api/recent-matches`);
+        const data = await res.json();
+        setRecentMatches(Array.isArray(data.matches) ? data.matches : []);
+      } catch (e) { console.error("recent matches error:", e); }
+    })();
+  }, [session, token, API_URL]);
 
   const hideOldOverlayButton = (doc: Document) => {
     const hide = () => {
@@ -326,6 +392,38 @@ export default function ClientPortal() {
     setIsWaiting(false);
   };
 
+  // 🔹 إعادة الاتصال / اتصال مباشر بمضيفة محددة
+  const handleDirectMatch = async (targetPartnerId: string) => {
+    if (isMatching || directConnecting) return;
+    setDirectConnecting(targetPartnerId);
+    try {
+      // إن كان في قائمة الانتظار، ألغِها أولًا لتفادي سباق
+      if (isWaiting) {
+        await authedFetch(`${API_URL}/api/cancel`, {
+          method: "POST", body: JSON.stringify({}),
+        }).catch(() => {});
+        setIsWaiting(false);
+      }
+
+      const res = await authedFetch(`${API_URL}/api/match/direct`, {
+        method: "POST", body: JSON.stringify({ partnerId: targetPartnerId }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(translateServerError(data.error) || t("error"));
+        return;
+      }
+      if (data.matched) {
+        setToken(data.token); setRoomName(data.roomName); setLivekitUrl(data.url);
+        setPartnerId(targetPartnerId);
+      }
+    } catch (err: any) {
+      alert(err.message || t("connection_error"));
+    } finally {
+      setDirectConnecting(null);
+    }
+  };
+
   const toggleCamera = async () => {
     if (!room) return;
     await room.localParticipant.setCameraEnabled(!cameraOn);
@@ -422,8 +520,17 @@ export default function ClientPortal() {
     );
   }
 
+  const onlineFeaturedHosts = featuredHosts.filter((h) => h.isOnline);
+
   return (
-    <main className="flex flex-col items-center justify-center min-h-screen bg-gradient-to-b from-black via-slate-950 to-neutral-950 text-white select-none overflow-x-hidden w-full">
+    <main className="flex flex-col items-center justify-start min-h-screen bg-gradient-to-b from-black via-slate-950 to-neutral-950 text-white select-none overflow-x-hidden w-full relative">
+      {/* زخرفة خفيفة */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="absolute -top-40 -right-32 w-96 h-96 rounded-full bg-blue-600/10 blur-3xl" />
+        <div className="absolute -bottom-40 -left-32 w-96 h-96 rounded-full bg-fuchsia-600/10 blur-3xl" />
+      </div>
+
+      {/* الشريط العلوي */}
       <div
         className="absolute top-0 left-0 w-full bg-gray-800/95 backdrop-blur px-3 md:px-4 pb-3 md:pb-4 flex flex-wrap justify-between items-center shadow-lg z-10 gap-2"
         style={{ paddingTop: "calc(0.75rem + env(safe-area-inset-top, 24px))" }}
@@ -457,22 +564,34 @@ export default function ClientPortal() {
         </div>
       </div>
 
-      <h1
-        className="text-2xl md:text-3xl font-black mb-6 bg-gradient-to-r from-violet-400 to-blue-400 bg-clip-text text-transparent"
-        style={{ marginTop: "calc(6rem + env(safe-area-inset-top, 24px))" }}
-      >
-        Mawlaty | {t("app_arabic")}
-      </h1>
-
+      {/* منطقة المحتوى */}
       {!token ? (
-        <div className="flex flex-col items-center gap-4 px-4 text-center w-full max-w-md">
+        <div
+          className="relative w-full max-w-md flex flex-col items-center gap-4 px-4 pb-10"
+          style={{ marginTop: "calc(6rem + env(safe-area-inset-top, 24px))" }}
+        >
+          {/* عدّاد المضيفات المتصلات */}
+          {onlineCount > 0 && (
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-green-500/10 border border-green-500/40 shadow-[0_0_18px_rgba(34,197,94,0.25)]">
+              <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
+              <span className="text-xs font-bold text-green-300">
+                {onlineCount} {t("hosts_online_now")}
+              </span>
+            </div>
+          )}
+
+          {/* العنوان */}
+          <h1 className="text-2xl md:text-3xl font-black bg-gradient-to-r from-violet-400 to-blue-400 bg-clip-text text-transparent text-center">
+            Mawlaty | {t("app_arabic")}
+          </h1>
+
           {isWaiting ? (
             <>
-              <div className="w-16 h-16 border-4 border-yellow-500/40 border-t-yellow-400 rounded-full animate-spin" />
-              <p className="text-yellow-400 text-base md:text-lg animate-pulse font-bold">
+              <div className="w-16 h-16 border-4 border-yellow-500/40 border-t-yellow-400 rounded-full animate-spin mt-2" />
+              <p className="text-yellow-400 text-base md:text-lg animate-pulse font-bold text-center">
                 {t("waiting_title")}
               </p>
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-gray-500 text-center">
                 {wantCountry || wantLanguage
                   ? `${t("waiting_prefer")} ${wantCountry || t("waiting_any_country")}${wantLanguage ? " - " + wantLanguage : ""}`
                   : t("waiting_no_filters")}
@@ -481,26 +600,67 @@ export default function ClientPortal() {
                 className="px-6 py-3 bg-gray-700 rounded-xl hover:bg-gray-600 font-bold shadow-[0_4px_0_#374151] active:shadow-[0_0px_0_#374151] active:translate-y-[4px]">
                 {t("waiting_cancel")}
               </button>
+
+              {/* مضيفات متصلات (يمكن للحزمة الفورية إلغاء الانتظار) */}
+              {onlineFeaturedHosts.length > 0 && (
+                <div className="w-full mt-4">
+                  <h3 className="text-sm font-bold text-gray-300 mb-2 text-right">{t("featured_hosts_title")}</h3>
+                  <div className="flex gap-3 overflow-x-auto pb-2">
+                    {onlineFeaturedHosts.slice(0, 8).map((host) => {
+                      const connecting = directConnecting === host.id;
+                      return (
+                        <button
+                          key={host.id}
+                          onClick={() => handleDirectMatch(host.id)}
+                          disabled={isMatching || directConnecting !== null}
+                          className={`flex-shrink-0 w-32 bg-gradient-to-b from-pink-800/60 to-pink-950/80 border border-pink-500/40 rounded-2xl p-3 flex flex-col items-center shadow-[0_4px_0_#831843,0_8px_16px_rgba(0,0,0,0.4)] active:translate-y-[3px] active:shadow-[0_1px_0_#831843] transition-all disabled:opacity-60`}
+                        >
+                          <div className="relative">
+                            <img
+                              src={host.avatar || "https://via.placeholder.com/60"}
+                              alt={host.name}
+                              className="w-16 h-16 rounded-full object-cover border-2 border-green-400 shadow-[0_0_12px_rgba(34,197,94,0.6)]"
+                            />
+                            <span className="absolute bottom-0 right-0 w-4 h-4 bg-green-500 rounded-full border-2 border-gray-900 shadow" />
+                          </div>
+                          <p className="text-xs font-bold mt-2 text-center truncate w-full">{host.name}</p>
+                          <p className="text-[10px] text-yellow-300 font-bold">
+                            {t("level_short")} {host.level}
+                          </p>
+                          <span className="mt-2 text-[10px] bg-pink-600 hover:bg-pink-500 text-white font-bold px-2 py-1 rounded-full">
+                            {connecting ? t("direct_connecting") : t("connect_now")}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </>
           ) : (
             <>
-              <p className="text-gray-400 text-sm md:text-base">{t("find_match_hint")}</p>
-
-              <div className="w-full flex flex-col gap-3 bg-gray-800/60 p-4 rounded-2xl border border-gray-700">
-                <p className="text-xs text-gray-400 text-center">{t("filters_hint")}</p>
+              {/* صندوق الفلاتر (محسّن) */}
+              <div className="w-full flex flex-col gap-3 bg-gradient-to-br from-gray-800/90 to-gray-800/50 p-4 rounded-2xl border border-blue-500/40 shadow-[0_0_30px_rgba(59,130,246,0.18)]">
+                <p className="text-xs text-gray-200 font-bold text-center">
+                  {t("filters_title")}
+                </p>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[10px] text-gray-400 mb-1">{t("filter_country")}</label>
+                    <label className="flex items-center gap-1.5 text-[10px] text-gray-300 font-bold mb-1">
+                      <span className="text-sm">🌍</span> {t("filter_country")}
+                    </label>
                     <select value={wantCountry} onChange={(e) => setWantCountry(e.target.value)}
-                      className="w-full p-2.5 rounded-lg bg-gray-700 text-white text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                      className="w-full p-2.5 rounded-lg bg-gray-700/90 text-white text-sm outline-none border border-gray-600 focus:border-blue-400 focus:ring-2 focus:ring-blue-500/40">
                       <option value="">{t("filter_all")}</option>
                       {COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[10px] text-gray-400 mb-1">{t("filter_language")}</label>
+                    <label className="flex items-center gap-1.5 text-[10px] text-gray-300 font-bold mb-1">
+                      <span className="text-sm">🗣️</span> {t("filter_language")}
+                    </label>
                     <select value={wantLanguage} onChange={(e) => setWantLanguage(e.target.value)}
-                      className="w-full p-2.5 rounded-lg bg-gray-700 text-white text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                      className="w-full p-2.5 rounded-lg bg-gray-700/90 text-white text-sm outline-none border border-gray-600 focus:border-blue-400 focus:ring-2 focus:ring-blue-500/40">
                       <option value="">{t("filter_all")}</option>
                       {LANGUAGES.map((l) => <option key={l} value={l}>{l}</option>)}
                     </select>
@@ -508,16 +668,118 @@ export default function ClientPortal() {
                 </div>
               </div>
 
+              {/* زر Find Match (أكبر + توهج) */}
               <button onClick={startMatching} disabled={isMatching}
-                className="w-full px-10 py-5 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-2xl hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50 font-black text-xl shadow-[0_8px_0_#1e3a8a,0_12px_20px_rgba(59,130,246,0.35)] active:shadow-[0_0px_0_#1e3a8a,0_4px_8px_rgba(59,130,246,0.2)] active:translate-y-[8px] transition-all">
+                className="w-full px-12 py-6 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-2xl hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50 font-black text-2xl shadow-[0_10px_0_#1e3a8a,0_15px_35px_rgba(59,130,246,0.55)] active:shadow-[0_0px_0_#1e3a8a,0_4px_8px_rgba(59,130,246,0.2)] active:translate-y-[10px] transition-all">
                 {isMatching ? t("find_match_searching") : t("find_match_btn")}
               </button>
+
+              {/* متوسط الانتظار */}
+              <p className="text-[11px] text-gray-500 -mt-2">
+                {t("wait_time_hint")}
+              </p>
+
+              {/* مضيفات متصلات */}
+              {onlineFeaturedHosts.length > 0 && (
+                <div className="w-full mt-2">
+                  <div className="flex items-center justify-between mb-2">
+                    <h3 className="text-sm font-bold text-gray-300">{t("featured_hosts_title")}</h3>
+                    <span className="text-[10px] text-gray-500">{onlineCount} {t("hosts_online_now")}</span>
+                  </div>
+                  <div className="flex gap-3 overflow-x-auto pb-2">
+                    {onlineFeaturedHosts.slice(0, 8).map((host) => {
+                      const connecting = directConnecting === host.id;
+                      return (
+                        <button
+                          key={host.id}
+                          onClick={() => handleDirectMatch(host.id)}
+                          disabled={isMatching || directConnecting !== null}
+                          className={`flex-shrink-0 w-32 bg-gradient-to-b from-pink-800/60 to-pink-950/80 border border-pink-500/40 rounded-2xl p-3 flex flex-col items-center shadow-[0_4px_0_#831843,0_8px_16px_rgba(0,0,0,0.4)] active:translate-y-[3px] active:shadow-[0_1px_0_#831843] transition-all disabled:opacity-60`}
+                        >
+                          <div className="relative">
+                            <img
+                              src={host.avatar || "https://via.placeholder.com/60"}
+                              alt={host.name}
+                              className="w-16 h-16 rounded-full object-cover border-2 border-green-400 shadow-[0_0_12px_rgba(34,197,94,0.6)]"
+                            />
+                            <span className="absolute bottom-0 right-0 w-4 h-4 bg-green-500 rounded-full border-2 border-gray-900 shadow" />
+                          </div>
+                          <p className="text-xs font-bold mt-2 text-center truncate w-full">{host.name}</p>
+                          <p className="text-[10px] text-yellow-300 font-bold">
+                            {t("level_short")} {host.level}
+                          </p>
+                          <span className="mt-2 text-[10px] bg-pink-600 hover:bg-pink-500 text-white font-bold px-2 py-1 rounded-full">
+                            {connecting ? t("direct_connecting") : t("connect_now")}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* آخر المحادثات */}
+              <div className="w-full mt-2">
+                <h3 className="text-sm font-bold text-gray-300 mb-2 text-right">{t("previous_chats_title")}</h3>
+                {recentMatches.length === 0 ? (
+                  <div className="bg-gray-800/50 border border-gray-700/50 rounded-2xl p-6 text-center">
+                    <div className="text-4xl mb-2">💬</div>
+                    <p className="text-sm text-gray-300 font-bold">{t("previous_chats_empty")}</p>
+                    <p className="text-xs text-gray-500 mt-1">{t("previous_chats_empty_sub")}</p>
+                  </div>
+                ) : (
+                  <div className="flex gap-3 overflow-x-auto pb-2">
+                    {recentMatches.slice(0, 6).map((m) => {
+                      const connecting = directConnecting === m.partnerId;
+                      const canReconnect = m.isOnline && !isMatching && directConnecting === null;
+                      return (
+                        <button
+                          key={m.partnerId}
+                          onClick={() => handleDirectMatch(m.partnerId)}
+                          disabled={!canReconnect}
+                          className={`flex-shrink-0 w-32 border rounded-2xl p-3 flex flex-col items-center transition-all ${
+                            canReconnect
+                              ? "bg-gradient-to-b from-blue-800/60 to-blue-950/80 border-blue-500/40 shadow-[0_4px_0_#1e3a8a,0_8px_16px_rgba(0,0,0,0.4)] active:translate-y-[3px] active:shadow-[0_1px_0_#1e3a8a]"
+                              : "bg-gray-800/60 border-gray-700/50 opacity-70 cursor-not-allowed"
+                          }`}
+                        >
+                          <div className="relative">
+                            <img
+                              src={m.avatar || "https://via.placeholder.com/60"}
+                              alt={m.name}
+                              className={`w-16 h-16 rounded-full object-cover border-2 ${m.isOnline ? "border-green-400" : "border-gray-600"}`}
+                            />
+                            {m.isOnline && (
+                              <span className="absolute bottom-0 right-0 w-4 h-4 bg-green-500 rounded-full border-2 border-gray-900 shadow" />
+                            )}
+                          </div>
+                          <p className="text-xs font-bold mt-2 text-center truncate w-full">{m.name}</p>
+                          <p className="text-[10px] text-gray-400">
+                            {m.role === "host" ? `${t("level_short")} ${m.level}` : t("client_fallback")}
+                          </p>
+                          <p className="text-[9px] text-gray-500 mt-0.5">{formatRelativeTime(m.lastCallAt)}</p>
+                          <span className={`mt-2 text-[10px] font-bold px-2 py-1 rounded-full w-full text-center ${
+                            canReconnect
+                              ? "bg-blue-600 hover:bg-blue-500 text-white"
+                              : "bg-gray-700 text-gray-400"
+                          }`}>
+                            {connecting ? t("direct_connecting") : canReconnect ? t("reconnect_now") : t("offline")}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </>
           )}
         </div>
       ) : (
-        <div className="flex flex-col items-center relative w-full px-2 md:px-0">
-          <p className="mb-4 text-sm md:text-base text-green-400 font-bold">
+        <div
+          className="relative w-full max-w-md flex flex-col items-center gap-4 px-4 pb-10"
+          style={{ marginTop: "calc(6rem + env(safe-area-inset-top, 24px))" }}
+        >
+          <p className="text-sm md:text-base text-green-400 font-bold">
             {t("connected_room")} {roomName}
           </p>
 
@@ -544,7 +806,7 @@ export default function ClientPortal() {
             </div>
           )}
 
-          <div className="relative w-full max-w-4xl h-[55vh] md:h-[65vh] bg-black rounded-2xl overflow-hidden border border-gray-700 shadow-2xl mt-12 md:mt-4">
+          <div className="relative w-full h-[55vh] md:h-[65vh] bg-black rounded-2xl overflow-hidden border border-gray-700 shadow-2xl">
             <div onClick={() => setIsLocalMain(false)}
               className={`absolute bg-black flex items-center justify-center overflow-hidden transition-all duration-200 cursor-pointer ${
                 isLocalMain ? "bottom-3 right-3 w-28 h-36 md:w-40 md:h-52 z-20 rounded-lg border-2 border-blue-500 shadow-xl"
@@ -581,7 +843,7 @@ export default function ClientPortal() {
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-2 md:gap-4 mt-6 md:mt-8 bg-gray-800/90 p-2 md:p-4 rounded-2xl shadow-lg border border-gray-700 justify-center max-w-full">
+          <div className="flex flex-wrap gap-2 md:gap-4 mt-4 bg-gray-800/90 p-2 md:p-4 rounded-2xl shadow-lg border border-gray-700 justify-center max-w-full">
             {gifts.length === 0 ? (
               <span className="text-xs text-gray-500 px-2">{t("gifts_loading")}</span>
             ) : (
@@ -612,7 +874,7 @@ export default function ClientPortal() {
           </div>
 
           <button onClick={handleDisconnect}
-            className="mt-6 md:mt-8 px-8 py-3 bg-red-600 rounded-xl font-bold shadow-[0_5px_0_#991b1b] active:shadow-[0_0px_0_#991b1b] active:translate-y-[5px] hover:bg-red-500 w-full md:w-auto">
+            className="mt-4 px-8 py-3 bg-red-600 rounded-xl font-bold shadow-[0_5px_0_#991b1b] active:shadow-[0_0px_0_#991b1b] active:translate-y-[5px] hover:bg-red-500 w-full md:w-auto">
             {t("disconnect_btn")}
           </button>
         </div>
