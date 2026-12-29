@@ -14,6 +14,23 @@ const COUNTRIES = [
 ];
 const LANGUAGES = ["العربية","English","Français","Türkçe"];
 
+const GIFT_PALETTE = [
+  { bg: "bg-yellow-500", sh: "#b45309" },
+  { bg: "bg-red-500",    sh: "#b91c1c" },
+  { bg: "bg-blue-500",   sh: "#1d4ed8" },
+  { bg: "bg-purple-500", sh: "#7e22ce" },
+  { bg: "bg-teal-500",   sh: "#0f766e" },
+  { bg: "bg-orange-500", sh: "#9a3412" },
+  { bg: "bg-pink-600",   sh: "#9d174d" },
+];
+
+interface Gift {
+  id: string;
+  name: string;
+  icon: string;
+  cost_coins: number;
+}
+
 export default function ClientPortal() {
   const router = useRouter();
   const [session, setSession] = useState<any>(null);
@@ -45,6 +62,8 @@ export default function ClientPortal() {
   const [wantCountry, setWantCountry] = useState<string>("");
   const [wantLanguage, setWantLanguage] = useState<string>("");
 
+  const [gifts, setGifts] = useState<Gift[]>([]);
+
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
 
@@ -66,6 +85,22 @@ export default function ClientPortal() {
       localStorage.setItem("mawlaty_filter_language", wantLanguage);
     }
   }, [wantCountry, wantLanguage]);
+
+  // 🔹 تحميل قائمة الهدايا من قاعدة البيانات عبر /api/gifts
+  useEffect(() => {
+    if (!API_URL) return;
+    (async () => {
+      try {
+        const res = await fetch(`${API_URL}/api/gifts`);
+        const data = await res.json();
+        if (Array.isArray(data?.gifts)) {
+          setGifts(data.gifts);
+        }
+      } catch (e) {
+        console.error("gifts fetch error:", e);
+      }
+    })();
+  }, [API_URL]);
 
   const hideOldOverlayButton = (doc: Document) => {
     const hide = () => {
@@ -306,20 +341,22 @@ export default function ClientPortal() {
     setMicOn(!micOn);
   };
 
-  const sendGift = async (giftId: string, cost: number, icon: string) => {
+  const sendGift = async (giftId: string, icon: string) => {
     if (!roomName) return;
     playGiftSound();
     try {
       const res = await authedFetch(`${API_URL}/api/gift`, {
         method: "POST",
-        body: JSON.stringify({ roomName, giftId, costCoins: cost }),
+        body: JSON.stringify({ roomName, giftId }),
       });
       const data = await res.json();
       if (data.success) {
-        const payload = JSON.stringify({ type: "gift", icon });
+        const payload = JSON.stringify({ type: "gift", icon: data.icon || icon });
         room.localParticipant.publishData(new TextEncoder().encode(payload), { reliable: true });
         if (session?.user?.id) fetchWallet(session.user.id);
-      } else alert(`فشل الإرسال: ${data.error}`);
+      } else {
+        alert(`فشل الإرسال: ${data.error || "خطأ"}`);
+      }
     } catch { alert("حدث خطأ في الاتصال"); }
   };
 
@@ -456,7 +493,6 @@ export default function ClientPortal() {
             <>
               <p className="text-gray-400 text-sm md:text-base">اضغط للبحث عن شريك محادثة عشوائي</p>
 
-              {/* فلاتر ذكية */}
               <div className="w-full flex flex-col gap-3 bg-gray-800/60 p-4 rounded-2xl border border-gray-700">
                 <p className="text-xs text-gray-400 text-center">فلاتر اختيارية (توسيع البحث تلقائيًا بعد 30 ثانية)</p>
                 <div className="grid grid-cols-2 gap-3">
@@ -548,19 +584,37 @@ export default function ClientPortal() {
             </div>
           </div>
 
+          {/* شريط الهدايا الديناميكي من قاعدة البيانات */}
           <div className="flex flex-wrap gap-2 md:gap-4 mt-6 md:mt-8 bg-gray-800/90 p-2 md:p-4 rounded-2xl shadow-lg border border-gray-700 justify-center max-w-full">
-            {[
-              { id: "11111111-1111-1111-1111-111111111111", cost: 10, icon: "🌹", bg: "bg-yellow-500", sh: "#b45309" },
-              { id: "22222222-2222-2222-2222-222222222222", cost: 50, icon: "❤️", bg: "bg-red-500", sh: "#b91c1c" },
-              { id: "33333333-3333-3333-3333-333333333333", cost: 100, icon: "🧸", bg: "bg-blue-500", sh: "#1d4ed8" },
-              { id: "44444444-4444-4444-4444-444444444444", cost: 500, icon: "👑", bg: "bg-purple-500", sh: "#7e22ce" },
-              { id: "55555555-5555-5555-5555-555555555555", cost: 1000, icon: "💎", bg: "bg-teal-500", sh: "#0f766e" },
-            ].map((g) => (
-              <button key={g.id} onClick={() => sendGift(g.id, g.cost, g.icon)}
-                className={`w-12 h-12 md:w-16 md:h-16 text-2xl md:text-3xl ${g.bg} rounded-xl shadow-[0_4px_0_${g.sh}] active:shadow-[0_0px_0_${g.sh}] active:translate-y-[4px]`}>
-                {g.icon}
-              </button>
-            ))}
+            {gifts.length === 0 ? (
+              <span className="text-xs text-gray-500 px-2">جاري تحميل الهدايا...</span>
+            ) : (
+              gifts.map((g, idx) => {
+                const pal = GIFT_PALETTE[idx % GIFT_PALETTE.length];
+                const isTop = idx === gifts.length - 1;
+                const isSecond = idx === gifts.length - 2;
+                return (
+                  <div key={g.id} className="flex flex-col items-center">
+                    <button
+                      onClick={() => sendGift(g.id, g.icon)}
+                      className={`relative w-12 h-12 md:w-16 md:h-16 text-2xl md:text-3xl ${pal.bg} rounded-xl shadow-[0_4px_0_${pal.sh}] active:shadow-[0_0px_0_${pal.sh}] active:translate-y-[4px] transition-all ${
+                        isTop
+                          ? "ring-2 ring-yellow-400 ring-offset-2 ring-offset-gray-800 shadow-[0_0_18px_rgba(234,179,8,0.55)]"
+                          : isSecond
+                          ? "ring-1 ring-yellow-500/60 shadow-[0_0_12px_rgba(234,179,8,0.35)]"
+                          : ""
+                      }`}
+                      title={g.name}
+                    >
+                      {g.icon}
+                    </button>
+                    <span className="text-[9px] md:text-[10px] text-yellow-300/90 font-bold mt-1">
+                      {g.cost_coins}
+                    </span>
+                  </div>
+                );
+              })
+            )}
           </div>
 
           <button onClick={handleDisconnect}

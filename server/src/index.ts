@@ -341,8 +341,23 @@ app.post('/api/admin/evaluate', requireAuth, requireAdmin, async (req: AuthedReq
 });
 
 // ============================================
-// GIFT — السعر من قاعدة البيانات (آمن)
+// GIFTS — قائمة الهدايا من قاعدة البيانات
 // ============================================
+app.get('/api/gifts', async (req, res) => {
+  const { data, error } = await supabase
+    .from('gifts')
+    .select('id, name, icon, cost_coins, sort_order')
+    .eq('active', true)
+    .order('sort_order', { ascending: true });
+
+  if (error) {
+    console.error('[GIFTS] fetch error:', error.message);
+    return res.status(500).json({ error: error.message });
+  }
+
+  res.json({ gifts: data || [] });
+});
+
 app.post('/api/gift', requireAuth, async (req: AuthedRequest, res) => {
   const { roomName, giftId } = req.body;
   const senderId = req.userId!;
@@ -352,7 +367,6 @@ app.post('/api/gift', requireAuth, async (req: AuthedRequest, res) => {
   }
 
   try {
-    // 1) اقرأ سعر الهدية من جدول gifts (لا نثق بالعميل)
     const { data: gift } = await supabase
       .from('gifts')
       .select('cost_coins, icon')
@@ -366,7 +380,6 @@ app.post('/api/gift', requireAuth, async (req: AuthedRequest, res) => {
 
     const serverCost = gift.cost_coins;
 
-    // 2) تأكد من وجود جلسة نشطة
     const { data: session } = await supabase
       .from('call_sessions')
       .select('caller_id, host_id')
@@ -380,7 +393,6 @@ app.post('/api/gift', requireAuth, async (req: AuthedRequest, res) => {
 
     const receiverId = session.caller_id === senderId ? session.host_id : session.caller_id;
 
-    // 3) نفّذ التحويل الذري بالسعر الرسمي
     const { data } = await supabase.rpc('send_gift_atomic', {
       p_sender: senderId,
       p_receiver: receiverId,
@@ -411,9 +423,6 @@ app.post('/api/gift', requireAuth, async (req: AuthedRequest, res) => {
   }
 });
 
-// ============================================
-// MESSAGE
-// ============================================
 app.post('/api/message/send', requireAuth, async (req: AuthedRequest, res) => {
   const { receiverId, content } = req.body;
   const senderId = req.userId!;
