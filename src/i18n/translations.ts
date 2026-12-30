@@ -253,6 +253,11 @@ const ar = {
   srv_partner_busy: "هذا الشخص في مكالمة حالية",
   srv_same_role: "يجب أن يكون الطرف الآخر من نوع مختلف",
   srv_client_insufficient: "رصيد الزبون غير كافٍ",
+    // Short button labels
+  btn_topup_label: "شحن",
+  btn_friends_label: "أصدقاء",
+  btn_profile_label: "حسابي",
+  btn_logout_label: "خروج",
 } as const;
 
 const en: Record<keyof typeof ar, string> = {
@@ -510,6 +515,11 @@ const en: Record<keyof typeof ar, string> = {
   srv_partner_busy: "This person is in a call",
   srv_same_role: "Partner must have a different role",
   srv_client_insufficient: "Client balance insufficient",
+    // Short button labels
+  btn_topup_label: "Top up",
+  btn_friends_label: "Friends",
+  btn_profile_label: "Profile",
+  btn_logout_label: "Exit",
 };
 
 export const translations = { ar, en };
