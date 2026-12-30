@@ -135,7 +135,6 @@ export default function ClientPortal() {
     })();
   }, [API_URL]);
 
-  // 🔹 عدد المضيفات المتصلات + قائمة المضيفات المميزات
   useEffect(() => {
     if (!session?.user?.id || token || !API_URL) return;
     let cancelled = false;
@@ -153,7 +152,6 @@ export default function ClientPortal() {
     return () => { cancelled = true; clearInterval(int); };
   }, [session, token, API_URL]);
 
-  // 🔹 آخر المحادثات
   useEffect(() => {
     if (!session?.user?.id || token || !API_URL) return;
     (async () => {
@@ -392,12 +390,10 @@ export default function ClientPortal() {
     setIsWaiting(false);
   };
 
-  // 🔹 إعادة الاتصال / اتصال مباشر بمضيفة محددة
   const handleDirectMatch = async (targetPartnerId: string) => {
     if (isMatching || directConnecting) return;
     setDirectConnecting(targetPartnerId);
     try {
-      // إن كان في قائمة الانتظار، ألغِها أولًا لتفادي سباق
       if (isWaiting) {
         await authedFetch(`${API_URL}/api/cancel`, {
           method: "POST", body: JSON.stringify({}),
@@ -471,50 +467,58 @@ export default function ClientPortal() {
 
   if (!session) {
     return (
-      <main className="flex flex-col items-center justify-center min-h-screen bg-gradient-to-b from-black via-slate-950 to-neutral-950 text-white p-4">
-        <div className="w-full max-w-sm flex justify-start mb-4">
-          <button type="button" onClick={() => router.push("/")}
-            className="text-sm bg-gray-800 hover:bg-gray-700 border border-gray-700 px-4 py-2 rounded-lg font-bold">
-            {t("back_to_portal")}
-          </button>
-        </div>
-        <AdminGateLogo text={`Mawlaty | ${t("app_arabic")}`} colorClass="text-blue-400" />
-        <div className="w-full max-w-sm bg-gray-800/90 backdrop-blur rounded-2xl shadow-2xl border border-blue-500/30 overflow-hidden">
-          <div className="flex">
-            <button type="button" onClick={() => { setIsLogin(true); setAuthError(""); }}
-              className={`flex-1 py-4 font-bold transition-colors ${isLogin ? "bg-blue-600 text-white" : "bg-gray-900 text-gray-400 hover:bg-gray-800"}`}>
-              {t("login_tab")}
-            </button>
-            <button type="button" onClick={() => { setIsLogin(false); setAuthError(""); }}
-              className={`flex-1 py-4 font-bold transition-colors ${!isLogin ? "bg-blue-600 text-white" : "bg-gray-900 text-gray-400 hover:bg-gray-800"}`}>
-              {t("signup_tab")}
+      <main
+        className="min-h-screen flex flex-col items-center px-4 bg-gradient-to-b from-black via-slate-950 to-neutral-950 text-white"
+        style={{
+          paddingTop: "calc(1rem + env(safe-area-inset-top, 24px))",
+          paddingBottom: "1rem",
+        }}
+      >
+        <div className="w-full max-w-sm my-auto flex flex-col items-center">
+          <div className="w-full flex justify-start mb-4">
+            <button type="button" onClick={() => router.push("/")}
+              className="text-sm bg-gray-800 hover:bg-gray-700 border border-gray-700 px-4 py-2 rounded-lg font-bold">
+              {t("back_to_portal")}
             </button>
           </div>
-          <form onSubmit={handleAuth} className="flex flex-col gap-3 p-6">
-            {authError && <p className="text-red-400 text-sm bg-red-950/50 p-2 rounded-lg">{authError}</p>}
-            {!isLogin && (
-              <input type="text" placeholder={t("nickname_placeholder")} required value={username} onChange={(e) => setUsername(e.target.value)}
-                className="p-3 rounded-lg bg-gray-700 text-white outline-none focus:ring-2 focus:ring-blue-500" />
-            )}
-            <input type="email" placeholder={t("email_placeholder")} required value={email} onChange={(e) => setEmail(e.target.value)}
-              className="p-3 rounded-lg bg-gray-700 text-white outline-none focus:ring-2 focus:ring-blue-500" />
-            <input type="password" placeholder={t("password_placeholder")} required value={password} onChange={(e) => setPassword(e.target.value)}
-              className="p-3 rounded-lg bg-gray-700 text-white outline-none focus:ring-2 focus:ring-blue-500" />
-            {!isLogin && (
-              <input type="password" placeholder={t("confirm_password_placeholder")} required value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}
-                className="p-3 rounded-lg bg-gray-700 text-white outline-none focus:ring-2 focus:ring-blue-500" />
-            )}
-            {isLogin && (
-              <button type="button" onClick={() => alert(t("forgot_password_soon"))}
-                className="text-xs text-blue-400 self-start hover:underline">
-                {t("forgot_password")}
+          <AdminGateLogo text={`Mawlaty | ${t("app_arabic")}`} colorClass="text-blue-400" />
+          <div className="w-full max-w-sm bg-gray-800/90 backdrop-blur rounded-2xl shadow-2xl border border-blue-500/30 overflow-hidden">
+            <div className="flex">
+              <button type="button" onClick={() => { setIsLogin(true); setAuthError(""); }}
+                className={`flex-1 py-4 font-bold transition-colors ${isLogin ? "bg-blue-600 text-white" : "bg-gray-900 text-gray-400 hover:bg-gray-800"}`}>
+                {t("login_tab")}
               </button>
-            )}
-            <button type="submit" disabled={authBusy}
-              className="mt-2 p-3 bg-blue-600 rounded-xl font-black text-lg shadow-[0_5px_0_#1d4ed8] active:shadow-[0_0px_0_#1d4ed8] active:translate-y-[5px] hover:bg-blue-500 disabled:opacity-50">
-              {authBusy ? t("processing") : isLogin ? t("login_button") : t("signup_button")}
-            </button>
-          </form>
+              <button type="button" onClick={() => { setIsLogin(false); setAuthError(""); }}
+                className={`flex-1 py-4 font-bold transition-colors ${!isLogin ? "bg-blue-600 text-white" : "bg-gray-900 text-gray-400 hover:bg-gray-800"}`}>
+                {t("signup_tab")}
+              </button>
+            </div>
+            <form onSubmit={handleAuth} className="flex flex-col gap-3 p-6">
+              {authError && <p className="text-red-400 text-sm bg-red-950/50 p-2 rounded-lg">{authError}</p>}
+              {!isLogin && (
+                <input type="text" placeholder={t("nickname_placeholder")} required value={username} onChange={(e) => setUsername(e.target.value)}
+                  className="p-3 rounded-lg bg-gray-700 text-white outline-none focus:ring-2 focus:ring-blue-500" />
+              )}
+              <input type="email" placeholder={t("email_placeholder")} required value={email} onChange={(e) => setEmail(e.target.value)}
+                className="p-3 rounded-lg bg-gray-700 text-white outline-none focus:ring-2 focus:ring-blue-500" />
+              <input type="password" placeholder={t("password_placeholder")} required value={password} onChange={(e) => setPassword(e.target.value)}
+                className="p-3 rounded-lg bg-gray-700 text-white outline-none focus:ring-2 focus:ring-blue-500" />
+              {!isLogin && (
+                <input type="password" placeholder={t("confirm_password_placeholder")} required value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="p-3 rounded-lg bg-gray-700 text-white outline-none focus:ring-2 focus:ring-blue-500" />
+              )}
+              {isLogin && (
+                <button type="button" onClick={() => alert(t("forgot_password_soon"))}
+                  className="text-xs text-blue-400 self-start hover:underline">
+                  {t("forgot_password")}
+                </button>
+              )}
+              <button type="submit" disabled={authBusy}
+                className="mt-2 p-3 bg-blue-600 rounded-xl font-black text-lg shadow-[0_5px_0_#1d4ed8] active:shadow-[0_0px_0_#1d4ed8] active:translate-y-[5px] hover:bg-blue-500 disabled:opacity-50">
+                {authBusy ? t("processing") : isLogin ? t("login_button") : t("signup_button")}
+              </button>
+            </form>
+          </div>
         </div>
       </main>
     );
@@ -524,15 +528,13 @@ export default function ClientPortal() {
 
   return (
     <main className="flex flex-col items-center justify-start min-h-screen bg-gradient-to-b from-black via-slate-950 to-neutral-950 text-white select-none overflow-x-hidden w-full relative">
-      {/* زخرفة خفيفة */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute -top-40 -right-32 w-96 h-96 rounded-full bg-blue-600/10 blur-3xl" />
         <div className="absolute -bottom-40 -left-32 w-96 h-96 rounded-full bg-fuchsia-600/10 blur-3xl" />
       </div>
 
-      {/* الشريط العلوي */}
       <div
-        className="absolute top-0 left-0 w-full bg-gray-800/95 backdrop-blur px-3 md:px-4 pb-3 md:pb-4 flex flex-wrap justify-between items-center shadow-lg z-10 gap-2"
+        className="relative z-20 w-full bg-gray-800/95 backdrop-blur px-3 md:px-4 pb-3 md:pb-4 flex flex-wrap justify-between items-center shadow-lg gap-2"
         style={{ paddingTop: "calc(0.75rem + env(safe-area-inset-top, 24px))" }}
       >
         <div className="flex gap-3 md:gap-6 items-center">
@@ -564,13 +566,8 @@ export default function ClientPortal() {
         </div>
       </div>
 
-      {/* منطقة المحتوى */}
       {!token ? (
-        <div
-          className="relative w-full max-w-md flex flex-col items-center gap-4 px-4 pb-10"
-          style={{ marginTop: "calc(6rem + env(safe-area-inset-top, 24px))" }}
-        >
-          {/* عدّاد المضيفات المتصلات */}
+        <div className="relative z-10 w-full max-w-md flex flex-col items-center gap-4 px-4 pt-6 pb-10">
           {onlineCount > 0 && (
             <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-green-500/10 border border-green-500/40 shadow-[0_0_18px_rgba(34,197,94,0.25)]">
               <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
@@ -580,7 +577,6 @@ export default function ClientPortal() {
             </div>
           )}
 
-          {/* العنوان */}
           <h1 className="text-2xl md:text-3xl font-black bg-gradient-to-r from-violet-400 to-blue-400 bg-clip-text text-transparent text-center">
             Mawlaty | {t("app_arabic")}
           </h1>
@@ -601,7 +597,6 @@ export default function ClientPortal() {
                 {t("waiting_cancel")}
               </button>
 
-              {/* مضيفات متصلات (يمكن للحزمة الفورية إلغاء الانتظار) */}
               {onlineFeaturedHosts.length > 0 && (
                 <div className="w-full mt-4">
                   <h3 className="text-sm font-bold text-gray-300 mb-2 text-right">{t("featured_hosts_title")}</h3>
@@ -616,17 +611,12 @@ export default function ClientPortal() {
                           className={`flex-shrink-0 w-32 bg-gradient-to-b from-pink-800/60 to-pink-950/80 border border-pink-500/40 rounded-2xl p-3 flex flex-col items-center shadow-[0_4px_0_#831843,0_8px_16px_rgba(0,0,0,0.4)] active:translate-y-[3px] active:shadow-[0_1px_0_#831843] transition-all disabled:opacity-60`}
                         >
                           <div className="relative">
-                            <img
-                              src={host.avatar || "https://via.placeholder.com/60"}
-                              alt={host.name}
-                              className="w-16 h-16 rounded-full object-cover border-2 border-green-400 shadow-[0_0_12px_rgba(34,197,94,0.6)]"
-                            />
+                            <img src={host.avatar || "https://via.placeholder.com/60"} alt={host.name}
+                              className="w-16 h-16 rounded-full object-cover border-2 border-green-400 shadow-[0_0_12px_rgba(34,197,94,0.6)]" />
                             <span className="absolute bottom-0 right-0 w-4 h-4 bg-green-500 rounded-full border-2 border-gray-900 shadow" />
                           </div>
                           <p className="text-xs font-bold mt-2 text-center truncate w-full">{host.name}</p>
-                          <p className="text-[10px] text-yellow-300 font-bold">
-                            {t("level_short")} {host.level}
-                          </p>
+                          <p className="text-[10px] text-yellow-300 font-bold">{t("level_short")} {host.level}</p>
                           <span className="mt-2 text-[10px] bg-pink-600 hover:bg-pink-500 text-white font-bold px-2 py-1 rounded-full">
                             {connecting ? t("direct_connecting") : t("connect_now")}
                           </span>
@@ -639,11 +629,8 @@ export default function ClientPortal() {
             </>
           ) : (
             <>
-              {/* صندوق الفلاتر (محسّن) */}
               <div className="w-full flex flex-col gap-3 bg-gradient-to-br from-gray-800/90 to-gray-800/50 p-4 rounded-2xl border border-blue-500/40 shadow-[0_0_30px_rgba(59,130,246,0.18)]">
-                <p className="text-xs text-gray-200 font-bold text-center">
-                  {t("filters_title")}
-                </p>
+                <p className="text-xs text-gray-200 font-bold text-center">{t("filters_title")}</p>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="flex items-center gap-1.5 text-[10px] text-gray-300 font-bold mb-1">
@@ -668,18 +655,13 @@ export default function ClientPortal() {
                 </div>
               </div>
 
-              {/* زر Find Match (أكبر + توهج) */}
               <button onClick={startMatching} disabled={isMatching}
                 className="w-full px-12 py-6 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-2xl hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50 font-black text-2xl shadow-[0_10px_0_#1e3a8a,0_15px_35px_rgba(59,130,246,0.55)] active:shadow-[0_0px_0_#1e3a8a,0_4px_8px_rgba(59,130,246,0.2)] active:translate-y-[10px] transition-all">
                 {isMatching ? t("find_match_searching") : t("find_match_btn")}
               </button>
 
-              {/* متوسط الانتظار */}
-              <p className="text-[11px] text-gray-500 -mt-2">
-                {t("wait_time_hint")}
-              </p>
+              <p className="text-[11px] text-gray-500 -mt-2">{t("wait_time_hint")}</p>
 
-              {/* مضيفات متصلات */}
               {onlineFeaturedHosts.length > 0 && (
                 <div className="w-full mt-2">
                   <div className="flex items-center justify-between mb-2">
@@ -697,17 +679,12 @@ export default function ClientPortal() {
                           className={`flex-shrink-0 w-32 bg-gradient-to-b from-pink-800/60 to-pink-950/80 border border-pink-500/40 rounded-2xl p-3 flex flex-col items-center shadow-[0_4px_0_#831843,0_8px_16px_rgba(0,0,0,0.4)] active:translate-y-[3px] active:shadow-[0_1px_0_#831843] transition-all disabled:opacity-60`}
                         >
                           <div className="relative">
-                            <img
-                              src={host.avatar || "https://via.placeholder.com/60"}
-                              alt={host.name}
-                              className="w-16 h-16 rounded-full object-cover border-2 border-green-400 shadow-[0_0_12px_rgba(34,197,94,0.6)]"
-                            />
+                            <img src={host.avatar || "https://via.placeholder.com/60"} alt={host.name}
+                              className="w-16 h-16 rounded-full object-cover border-2 border-green-400 shadow-[0_0_12px_rgba(34,197,94,0.6)]" />
                             <span className="absolute bottom-0 right-0 w-4 h-4 bg-green-500 rounded-full border-2 border-gray-900 shadow" />
                           </div>
                           <p className="text-xs font-bold mt-2 text-center truncate w-full">{host.name}</p>
-                          <p className="text-[10px] text-yellow-300 font-bold">
-                            {t("level_short")} {host.level}
-                          </p>
+                          <p className="text-[10px] text-yellow-300 font-bold">{t("level_short")} {host.level}</p>
                           <span className="mt-2 text-[10px] bg-pink-600 hover:bg-pink-500 text-white font-bold px-2 py-1 rounded-full">
                             {connecting ? t("direct_connecting") : t("connect_now")}
                           </span>
@@ -718,7 +695,6 @@ export default function ClientPortal() {
                 </div>
               )}
 
-              {/* آخر المحادثات */}
               <div className="w-full mt-2">
                 <h3 className="text-sm font-bold text-gray-300 mb-2 text-right">{t("previous_chats_title")}</h3>
                 {recentMatches.length === 0 ? (
@@ -744,11 +720,8 @@ export default function ClientPortal() {
                           }`}
                         >
                           <div className="relative">
-                            <img
-                              src={m.avatar || "https://via.placeholder.com/60"}
-                              alt={m.name}
-                              className={`w-16 h-16 rounded-full object-cover border-2 ${m.isOnline ? "border-green-400" : "border-gray-600"}`}
-                            />
+                            <img src={m.avatar || "https://via.placeholder.com/60"} alt={m.name}
+                              className={`w-16 h-16 rounded-full object-cover border-2 ${m.isOnline ? "border-green-400" : "border-gray-600"}`} />
                             {m.isOnline && (
                               <span className="absolute bottom-0 right-0 w-4 h-4 bg-green-500 rounded-full border-2 border-gray-900 shadow" />
                             )}
@@ -759,9 +732,7 @@ export default function ClientPortal() {
                           </p>
                           <p className="text-[9px] text-gray-500 mt-0.5">{formatRelativeTime(m.lastCallAt)}</p>
                           <span className={`mt-2 text-[10px] font-bold px-2 py-1 rounded-full w-full text-center ${
-                            canReconnect
-                              ? "bg-blue-600 hover:bg-blue-500 text-white"
-                              : "bg-gray-700 text-gray-400"
+                            canReconnect ? "bg-blue-600 hover:bg-blue-500 text-white" : "bg-gray-700 text-gray-400"
                           }`}>
                             {connecting ? t("direct_connecting") : canReconnect ? t("reconnect_now") : t("offline")}
                           </span>
@@ -775,10 +746,7 @@ export default function ClientPortal() {
           )}
         </div>
       ) : (
-        <div
-          className="relative w-full max-w-md flex flex-col items-center gap-4 px-4 pb-10"
-          style={{ marginTop: "calc(6rem + env(safe-area-inset-top, 24px))" }}
-        >
+        <div className="relative z-10 w-full max-w-md flex flex-col items-center gap-4 px-4 pt-6 pb-10">
           <p className="text-sm md:text-base text-green-400 font-bold">
             {t("connected_room")} {roomName}
           </p>

@@ -13,7 +13,7 @@ import { useLang } from "../../i18n";
 
 export default function HostPortal() {
   const router = useRouter();
-  const { t, translateServerError } = useLang();
+  const { t } = useLang();
 
   const beautyPresets: { value: BeautyPreset; label: string }[] = [
     { value: "none", label: t("beauty_none") },
@@ -385,50 +385,58 @@ export default function HostPortal() {
 
   if (!session) {
     return (
-      <main className="flex flex-col items-center justify-center min-h-screen bg-gradient-to-b from-black via-slate-950 to-neutral-950 text-white p-4">
-        <div className="w-full max-w-sm flex justify-start mb-4">
-          <button type="button" onClick={() => router.push("/")}
-            className="text-sm bg-gray-800 hover:bg-gray-700 border border-gray-700 px-4 py-2 rounded-lg font-bold">
-            {t("back_to_portal")}
-          </button>
-        </div>
-        <AdminGateLogo text={`Mawlaty | ${t("app_arabic")}`} colorClass="text-pink-400" />
-        <div className="w-full max-w-sm bg-gray-800/90 backdrop-blur rounded-2xl shadow-2xl border border-pink-500/30 overflow-hidden">
-          <div className="flex">
-            <button type="button" onClick={() => { setIsLogin(true); setAuthError(""); }}
-              className={`flex-1 py-4 font-bold transition-colors ${isLogin ? "bg-pink-600 text-white" : "bg-gray-900 text-gray-400 hover:bg-gray-800"}`}>
-              {t("login_tab")}
-            </button>
-            <button type="button" onClick={() => { setIsLogin(false); setAuthError(""); }}
-              className={`flex-1 py-4 font-bold transition-colors ${!isLogin ? "bg-pink-600 text-white" : "bg-gray-900 text-gray-400 hover:bg-gray-800"}`}>
-              {t("signup_tab")}
+      <main
+        className="min-h-screen flex flex-col items-center px-4 bg-gradient-to-b from-black via-slate-950 to-neutral-950 text-white"
+        style={{
+          paddingTop: "calc(1rem + env(safe-area-inset-top, 24px))",
+          paddingBottom: "1rem",
+        }}
+      >
+        <div className="w-full max-w-sm my-auto flex flex-col items-center">
+          <div className="w-full flex justify-start mb-4">
+            <button type="button" onClick={() => router.push("/")}
+              className="text-sm bg-gray-800 hover:bg-gray-700 border border-gray-700 px-4 py-2 rounded-lg font-bold">
+              {t("back_to_portal")}
             </button>
           </div>
-          <form onSubmit={handleAuth} className="flex flex-col gap-3 p-6">
-            {authError && <p className="text-red-400 text-sm bg-red-950/50 p-2 rounded-lg">{authError}</p>}
-            {!isLogin && (
-              <input type="text" placeholder={t("nickname_placeholder")} required value={username} onChange={(e) => setUsername(e.target.value)}
-                className="p-3 rounded-lg bg-gray-700 text-white outline-none focus:ring-2 focus:ring-pink-500" />
-            )}
-            <input type="email" placeholder={t("email_placeholder")} required value={email} onChange={(e) => setEmail(e.target.value)}
-              className="p-3 rounded-lg bg-gray-700 text-white outline-none focus:ring-2 focus:ring-pink-500" />
-            <input type="password" placeholder={t("password_placeholder")} required value={password} onChange={(e) => setPassword(e.target.value)}
-              className="p-3 rounded-lg bg-gray-700 text-white outline-none focus:ring-2 focus:ring-pink-500" />
-            {!isLogin && (
-              <input type="password" placeholder={t("confirm_password_placeholder")} required value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}
-                className="p-3 rounded-lg bg-gray-700 text-white outline-none focus:ring-2 focus:ring-pink-500" />
-            )}
-            {isLogin && (
-              <button type="button" onClick={() => alert(t("forgot_password_soon"))}
-                className="text-xs text-pink-400 self-start hover:underline">
-                {t("forgot_password")}
+          <AdminGateLogo text={`Mawlaty | ${t("app_arabic")}`} colorClass="text-pink-400" />
+          <div className="w-full max-w-sm bg-gray-800/90 backdrop-blur rounded-2xl shadow-2xl border border-pink-500/30 overflow-hidden">
+            <div className="flex">
+              <button type="button" onClick={() => { setIsLogin(true); setAuthError(""); }}
+                className={`flex-1 py-4 font-bold transition-colors ${isLogin ? "bg-pink-600 text-white" : "bg-gray-900 text-gray-400 hover:bg-gray-800"}`}>
+                {t("login_tab")}
               </button>
-            )}
-            <button type="submit" disabled={authBusy}
-              className="mt-2 p-3 bg-pink-600 rounded-xl font-black text-lg shadow-[0_5px_0_#be185d] active:shadow-[0_0px_0_#be185d] active:translate-y-[5px] hover:bg-pink-500 disabled:opacity-50">
-              {authBusy ? t("processing") : isLogin ? t("login_button") : t("signup_button")}
-            </button>
-          </form>
+              <button type="button" onClick={() => { setIsLogin(false); setAuthError(""); }}
+                className={`flex-1 py-4 font-bold transition-colors ${!isLogin ? "bg-pink-600 text-white" : "bg-gray-900 text-gray-400 hover:bg-gray-800"}`}>
+                {t("signup_tab")}
+              </button>
+            </div>
+            <form onSubmit={handleAuth} className="flex flex-col gap-3 p-6">
+              {authError && <p className="text-red-400 text-sm bg-red-950/50 p-2 rounded-lg">{authError}</p>}
+              {!isLogin && (
+                <input type="text" placeholder={t("nickname_placeholder")} required value={username} onChange={(e) => setUsername(e.target.value)}
+                  className="p-3 rounded-lg bg-gray-700 text-white outline-none focus:ring-2 focus:ring-pink-500" />
+              )}
+              <input type="email" placeholder={t("email_placeholder")} required value={email} onChange={(e) => setEmail(e.target.value)}
+                className="p-3 rounded-lg bg-gray-700 text-white outline-none focus:ring-2 focus:ring-pink-500" />
+              <input type="password" placeholder={t("password_placeholder")} required value={password} onChange={(e) => setPassword(e.target.value)}
+                className="p-3 rounded-lg bg-gray-700 text-white outline-none focus:ring-2 focus:ring-pink-500" />
+              {!isLogin && (
+                <input type="password" placeholder={t("confirm_password_placeholder")} required value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="p-3 rounded-lg bg-gray-700 text-white outline-none focus:ring-2 focus:ring-pink-500" />
+              )}
+              {isLogin && (
+                <button type="button" onClick={() => alert(t("forgot_password_soon"))}
+                  className="text-xs text-pink-400 self-start hover:underline">
+                  {t("forgot_password")}
+                </button>
+              )}
+              <button type="submit" disabled={authBusy}
+                className="mt-2 p-3 bg-pink-600 rounded-xl font-black text-lg shadow-[0_5px_0_#be185d] active:shadow-[0_0px_0_#be185d] active:translate-y-[5px] hover:bg-pink-500 disabled:opacity-50">
+                {authBusy ? t("processing") : isLogin ? t("login_button") : t("signup_button")}
+              </button>
+            </form>
+          </div>
         </div>
       </main>
     );
@@ -477,7 +485,7 @@ export default function HostPortal() {
 
   if (wallet?.role === "host" && wallet?.onboarding_status === "approved") {
     return (
-      <main className="flex flex-col items-center justify-center min-h-screen bg-gradient-to-b from-black via-slate-950 to-neutral-950 text-white select-none relative overflow-x-hidden w-full">
+      <main className="flex flex-col items-center justify-start min-h-screen bg-gradient-to-b from-black via-slate-950 to-neutral-950 text-white select-none relative overflow-x-hidden w-full">
         {activeGift && (
           <div className="absolute inset-0 flex items-center justify-center z-50 pointer-events-none">
             <div className="text-9xl animate-bounce drop-shadow-[0_0_30px_rgba(255,255,255,0.8)]">{activeGift}</div>
@@ -485,7 +493,7 @@ export default function HostPortal() {
         )}
 
         <div
-          className="absolute top-0 left-0 w-full bg-gray-800/95 backdrop-blur px-3 md:px-4 pb-3 md:pb-4 flex flex-wrap justify-between items-center shadow-lg z-10 border-b border-pink-500/20 gap-2"
+          className="relative z-20 w-full bg-gray-800/95 backdrop-blur px-3 md:px-4 pb-3 md:pb-4 flex flex-wrap justify-between items-center shadow-lg border-b border-pink-500/20 gap-2"
           style={{ paddingTop: "calc(0.75rem + env(safe-area-inset-top, 24px))" }}
         >
           <div className="flex flex-wrap gap-3 md:gap-5 items-center">
@@ -529,15 +537,12 @@ export default function HostPortal() {
           </div>
         </div>
 
-        <h1
-          className="text-2xl md:text-3xl font-black mb-6 bg-gradient-to-r from-pink-400 to-fuchsia-400 bg-clip-text text-transparent"
-          style={{ marginTop: "calc(6rem + env(safe-area-inset-top, 24px))" }}
-        >
+        <h1 className="text-2xl md:text-3xl font-black mt-4 mb-6 bg-gradient-to-r from-pink-400 to-fuchsia-400 bg-clip-text text-transparent">
           Mawlaty | {t("app_arabic")}
         </h1>
 
         {!token ? (
-          <div className="flex flex-col items-center gap-4 px-4 text-center w-full max-w-md">
+          <div className="relative z-10 w-full max-w-md flex flex-col items-center gap-4 px-4 pt-2 pb-10">
             {isWaiting ? (
               <>
                 <div className="flex flex-col items-center gap-2 w-full bg-gray-800/70 border border-yellow-500/40 rounded-2xl p-5">
@@ -572,7 +577,7 @@ export default function HostPortal() {
             )}
           </div>
         ) : (
-          <div className="flex flex-col items-center relative w-full px-2 md:px-0">
+          <div className="relative z-10 flex flex-col items-center w-full px-2 md:px-0 pb-10">
             <p className="mb-4 text-sm md:text-base text-green-400 font-bold">
               {t("connected_room")} {roomName}
             </p>
@@ -600,7 +605,7 @@ export default function HostPortal() {
               </div>
             )}
 
-            <div className="relative w-full max-w-4xl h-[55vh] md:h-[65vh] bg-black rounded-2xl overflow-hidden border border-gray-700 shadow-2xl mt-12 md:mt-4">
+            <div className="relative w-full max-w-4xl h-[55vh] md:h-[65vh] bg-black rounded-2xl overflow-hidden border border-gray-700 shadow-2xl">
               <div onClick={() => setIsLocalMain(false)}
                 className={`absolute bg-black flex items-center justify-center overflow-hidden transition-all duration-200 cursor-pointer ${
                   isLocalMain ? "bottom-3 right-3 w-28 h-36 md:w-40 md:h-52 z-20 rounded-lg border-2 border-pink-500 shadow-xl"

@@ -9,9 +9,9 @@ export default function HomePage() {
   const { t } = useLang();
 
   return (
-    <main
-      dir="rtl"
-      className="min-h-screen w-full overflow-x-hidden bg-gradient-to-b from-black via-slate-950 to-neutral-950 text-white flex flex-col items-center justify-between px-4 py-8 select-none relative"
+        <main
+      className="min-h-screen w-full overflow-x-hidden bg-gradient-to-b from-black via-slate-950 to-neutral-950 text-white flex flex-col items-center justify-between px-4 pb-8 select-none relative"
+      style={{ paddingTop: "calc(2rem + env(safe-area-inset-top, 24px))" }}
     >
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute -top-32 -right-24 w-80 h-80 rounded-full bg-blue-600/20 blur-3xl animate-pulse" />
