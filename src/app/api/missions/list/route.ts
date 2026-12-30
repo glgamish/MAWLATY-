@@ -1,10 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
-
-const supabaseAdmin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-);
+import { getSupabaseAdmin } from "../../../../utils/supabaseAdmin";
+export const dynamic = "force-dynamic";
 
 function periodKey(type: string) {
   const now = new Date();
@@ -18,6 +14,8 @@ function periodKey(type: string) {
 async function getAuthedHost(req: NextRequest): Promise<{ userId: string } | { error: string; status: number }> {
   const auth = req.headers.get("authorization");
   if (!auth?.startsWith("Bearer ")) return { error: "unauthorized", status: 401 };
+
+  const supabaseAdmin = getSupabaseAdmin();
 
   const token = auth.slice(7);
   const { data: { user }, error } = await supabaseAdmin.auth.getUser(token);
@@ -40,6 +38,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
   const hostId = auth.userId;
+  const supabaseAdmin = getSupabaseAdmin();
 
   const { data: missions } = await supabaseAdmin
     .from("host_missions")
@@ -72,6 +71,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
   const hostId = auth.userId;
+  const supabaseAdmin = getSupabaseAdmin();
 
   try {
     const { missionId, periodKey: key } = await req.json();
@@ -79,7 +79,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "missing params" }, { status: 400 });
     }
 
-    // 🔒 Fetch reward from DB (do NOT trust client)
+    // 🔒 السعر من قاعدة البيانات، لا من العميل
     const { data: mission } = await supabaseAdmin
       .from("host_missions")
       .select("reward_coins")
@@ -104,13 +104,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "not claimable" }, { status: 400 });
     }
 
-    // Mark claimed
     await supabaseAdmin
       .from("host_mission_progress")
       .update({ claimed: true, claimed_at: new Date().toISOString() })
       .eq("id", progress.id);
 
-    // Add coins atomically (read + update)
     const { data: wallet } = await supabaseAdmin
       .from("wallets")
       .select("balance_coins, total_earned_coins")
@@ -135,6 +133,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ ok: true, added: rewardCoins });
   } catch (e: any) {
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    return NextResponse.json({ error: e?.message || "server error" }, { status: 500 });
   }
 }

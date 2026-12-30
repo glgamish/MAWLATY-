@@ -1,10 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { getSupabaseAdmin } from "../../../../utils/supabaseAdmin";
 
-const supabaseAdmin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-);
+export const dynamic = "force-dynamic";
 
 const EVENT_TO_MISSION: Record<string, string> = {
   daily_login: "daily_login",
@@ -20,18 +17,19 @@ const EVENT_TO_WEEKLY: Record<string, string> = {
 
 export async function POST(req: NextRequest) {
   try {
-    // 1) Auth
     const auth = req.headers.get("authorization");
     if (!auth?.startsWith("Bearer ")) {
       return NextResponse.json({ error: "unauthorized" }, { status: 401 });
     }
     const token = auth.slice(7);
+
+    const supabaseAdmin = getSupabaseAdmin();
+
     const { data: { user }, error: authError } = await supabaseAdmin.auth.getUser(token);
     if (authError || !user) {
       return NextResponse.json({ error: "invalid token" }, { status: 401 });
     }
 
-    // 2) Host only
     const { data: wallet } = await supabaseAdmin
       .from("wallets")
       .select("role")
@@ -42,10 +40,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "only hosts earn missions" }, { status: 403 });
     }
 
-    // 3) Use authenticated user ID (ignore client-sent hostId)
     const hostId = user.id;
     const { event, amount = 1 } = await req.json();
     if (!event) return NextResponse.json({ error: "missing event" }, { status: 400 });
+
     const safeAmount = Math.max(1, Math.min(100, Number(amount) || 1));
 
     const missions: string[] = [];
@@ -62,6 +60,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ ok: true });
   } catch (e: any) {
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    return NextResponse.json({ error: e?.message || "server error" }, { status: 500 });
   }
 }
