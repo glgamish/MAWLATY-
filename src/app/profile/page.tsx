@@ -7,7 +7,6 @@ const COUNTRIES = [
   "السعودية","مصر","الأردن","سوريا","العراق","الإمارات","الكويت","قطر","البحرين","عُمان",
   "اليمن","لبنان","فلسطين","ليبيا","تونس","الجزائر","المغرب","السودان","موريتانيا","الصومال","أخرى",
 ];
-
 const LANGUAGES = ["العربية","English","Français","Türkçe","أخرى"];
 
 export default function ProfilePage() {
@@ -15,6 +14,7 @@ export default function ProfilePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const [username, setUsername] = useState("");
   const [bio, setBio] = useState("");
@@ -86,6 +86,24 @@ export default function ProfilePage() {
       alert(`خطأ أثناء الحفظ: ${error.message}`);
     } finally {
       setSaving(false);
+    }
+  };
+
+  // 🔹 تسجيل الخروج — يغلق الجلسة ويعيد المستخدم إلى الصفحة الرئيسية
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await supabase.auth.signOut();
+    } catch (e) {
+      console.error("signOut error:", e);
+    }
+    try {
+      // إن كان داخل iframe (Overlay) نوجّه النافذة الأم
+      const target: any = window.self !== window.top ? window.top : window;
+      target.location.href = "/";
+    } catch {
+      window.location.href = "/";
     }
   };
 
@@ -177,6 +195,21 @@ export default function ProfilePage() {
               className="mt-4 w-full py-3 bg-green-600 rounded-lg font-bold hover:bg-green-700 transition-colors disabled:opacity-50">
               {saving ? "جاري الحفظ..." : "حفظ التغييرات"}
             </button>
+
+            {/* 🔹 زر الخروج */}
+            <div className="mt-2 pt-4 border-t border-gray-700">
+              <button
+                onClick={handleLogout}
+                disabled={loggingOut}
+                className="w-full py-3 bg-red-600 hover:bg-red-700 rounded-lg font-bold transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                <span>🚪</span>
+                <span>{loggingOut ? "جاري تسجيل الخروج..." : "تسجيل الخروج"}</span>
+              </button>
+              <p className="text-[11px] text-gray-500 text-center mt-2">
+                سيتم إنهاء جميع المكالمات النشطة تلقائيًا عند الخروج
+              </p>
+            </div>
           </div>
         </div>
       </div>

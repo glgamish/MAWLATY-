@@ -49,7 +49,7 @@ const ar = {
   friends_btn: "الأصدقاء 👥",
   profile_btn: "الملف",
   logout_btn: "خروج",
-  find_match_btn: "Find Match",
+  find_match_btn: "ابدأ المطابقة",   // بدل "Find Match"
   find_match_searching: "جاري البحث...",
   find_match_hint: "اضغط للبحث عن شريك محادثة عشوائي",
   filters_hint: "فلاتر اختيارية (توسيع البحث تلقائيًا بعد 30 ثانية)",
@@ -258,6 +258,10 @@ const ar = {
   btn_friends_label: "الأصدقاء",   // بدل "أصدقاء",
   btn_profile_label: "الملف",      // بدل "حسابي"
   btn_logout_label: "خروج",
+  nav_match: "المطابقة",
+  nav_friends: "الأصدقاء",
+  nav_profile: "الملف",
+  nav_live_soon: "البث قريبًا",
 } as const;
 
 const en: Record<keyof typeof ar, string> = {
@@ -520,6 +524,10 @@ const en: Record<keyof typeof ar, string> = {
   btn_friends_label: "Friends",
   btn_profile_label: "Profile",
   btn_logout_label: "Exit",
+  nav_match: "Match",
+  nav_friends: "Friends",
+  nav_profile: "Profile",
+  nav_live_soon: "Live soon"
 };
 
 export const translations = { ar, en };

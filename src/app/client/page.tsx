@@ -9,11 +9,8 @@ import AdminGateLogo from "../../components/AdminGateLogo";
 import { authedFetch } from "../../utils/authedFetch";
 import { useLang } from "../../i18n";
 
-const COUNTRIES = [
-  "السعودية","مصر","الأردن","سوريا","العراق","الإمارات","الكويت","قطر","البحرين","عُمان",
-  "اليمن","لبنان","فلسطين","ليبيا","تونس","الجزائر","المغرب","السودان","أخرى",
-];
-const LANGUAGES = ["العربية","English","Français","Türkçe"];
+const COUNTRY_CHIPS = ["السعودية", "مصر", "الأردن", "سوريا", "العراق", "الإمارات"];
+const LANGUAGE_CHIPS = ["العربية", "English", "Français", "Türkçe"];
 
 const GIFT_PALETTE = [
   { bg: "bg-yellow-500", sh: "#b45309" },
@@ -122,6 +119,13 @@ export default function ClientPortal() {
     const d = Math.floor(h / 24);
     return locale === "ar" ? `منذ ${d} ي` : `${d}d ago`;
   };
+
+  const chipClass = (active: boolean) =>
+    `px-3 py-1.5 rounded-full text-[11px] font-bold border transition-all whitespace-nowrap ${
+      active
+        ? "bg-blue-600 border-blue-400 text-white shadow-[0_0_12px_rgba(59,130,246,0.5)]"
+        : "bg-slate-800/70 border-slate-700 text-gray-200 hover:border-blue-500/60"
+    }`;
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -577,70 +581,34 @@ export default function ClientPortal() {
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
       </div>
 
-      {/* ================ الشريط العلوي ================ */}
+      {/* ================ الشريط العلوي المبسّط ================ */}
       <div
         className="relative z-20 w-full bg-slate-900/85 backdrop-blur-xl border-b border-white/10 shadow-[0_4px_20px_rgba(0,0,0,0.5)]"
         style={{ paddingTop: "calc(0.75rem + env(safe-area-inset-top, 24px))" }}
       >
-        <div className="px-3 md:px-4 pb-3 md:pb-4 flex flex-wrap items-center justify-between gap-2">
-          {/* يسار: الرصيد + زر الشحن البارز */}
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1.5 bg-gradient-to-br from-yellow-900/40 to-yellow-950/70 px-2.5 md:px-3 py-1.5 md:py-2 rounded-xl border border-yellow-500/50 shadow-inner">
-              <span className="text-base md:text-xl">🪙</span>
-              <span className="text-sm md:text-lg font-black text-yellow-300">{wallet?.balance_coins || 0}</span>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setOverlayUrl("/store")}
-              className="relative flex items-center gap-1 px-3 md:px-5 py-2 md:py-2.5 rounded-xl bg-gradient-to-br from-yellow-400 via-amber-500 to-orange-500 text-black font-black text-xs md:text-base shadow-[0_4px_0_#92400e,0_8px_18px_rgba(234,179,8,0.45)] active:translate-y-[3px] active:shadow-[0_1px_0_#92400e,0_4px_8px_rgba(234,179,8,0.3)] hover:from-yellow-300 hover:to-amber-400 transition-all"
-            >
-              <span className="text-base md:text-xl">🛒</span>
-              <span>{t("btn_topup_label")}</span>
-              <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse ring-2 ring-slate-900" />
-            </button>
+        <div className="px-3 md:px-4 pb-3 md:pb-4 flex items-center justify-between gap-2">
+          {/* الرصيد */}
+          <div className="flex items-center gap-1.5 bg-gradient-to-br from-yellow-900/40 to-yellow-950/70 px-3 py-2 rounded-xl border border-yellow-500/50 shadow-inner">
+            <span className="text-lg md:text-xl">🪙</span>
+            <span className="text-sm md:text-lg font-black text-yellow-300">{wallet?.balance_coins || 0}</span>
           </div>
 
-          {/* يمين: أزرار التنقل — التسميات ظاهرة دائمًا */}
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setOverlayUrl("/friends")}
-              className="flex items-center gap-1 px-2 md:px-3 py-2 rounded-lg bg-slate-800/80 hover:bg-green-600/40 border border-slate-700 hover:border-green-500/60 transition-colors"
-            >
-              <span className="hidden md:inline text-base">👥</span>
-              <span className="text-[11px] md:text-xs font-bold text-gray-200 whitespace-nowrap">
-                {t("btn_friends_label")}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setOverlayUrl("/profile")}
-              className="flex items-center gap-1 px-2 md:px-3 py-2 rounded-lg bg-slate-800/80 hover:bg-blue-600/40 border border-slate-700 hover:border-blue-500/60 transition-colors"
-            >
-              <span className="hidden md:inline text-base">👤</span>
-              <span className="text-[11px] md:text-xs font-bold text-gray-200 whitespace-nowrap">
-                {t("btn_profile_label")}
-              </span>
-            </button>
-
-            <button
-              onClick={() => { handleDisconnect(); supabase.auth.signOut(); }}
-              className="flex items-center gap-1 px-2 md:px-3 py-2 rounded-lg bg-slate-800/80 hover:bg-red-600/40 border border-slate-700 hover:border-red-500/60 transition-colors"
-            >
-              <span className="hidden md:inline text-base">🚪</span>
-              <span className="text-[11px] md:text-xs font-bold text-gray-200 whitespace-nowrap">
-                {t("btn_logout_label")}
-              </span>
-            </button>
-          </div>
+          {/* زر الشحن البارز */}
+          <button
+            type="button"
+            onClick={() => setOverlayUrl("/store")}
+            className="relative flex items-center gap-1.5 px-4 md:px-6 py-2 md:py-2.5 rounded-xl bg-gradient-to-br from-yellow-400 via-amber-500 to-orange-500 text-black font-black text-sm md:text-base shadow-[0_4px_0_#92400e,0_8px_18px_rgba(234,179,8,0.45)] active:translate-y-[3px] active:shadow-[0_1px_0_#92400e,0_4px_8px_rgba(234,179,8,0.3)] hover:from-yellow-300 hover:to-amber-400 transition-all"
+          >
+            <span className="text-base md:text-xl">🛒</span>
+            <span>{t("btn_topup_label")}</span>
+            <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse ring-2 ring-slate-900" />
+          </button>
         </div>
       </div>
 
       {/* ================ المحتوى ================ */}
       {!token ? (
-        <div className="relative z-10 w-full max-w-md flex flex-col items-center gap-4 px-4 pt-6 pb-10">
+        <div className="relative z-10 w-full max-w-md flex flex-col items-center gap-4 px-4 pt-6 pb-28">
           {onlineCount > 0 && (
             <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-green-500/15 border border-green-500/50 shadow-[0_0_20px_rgba(34,197,94,0.35)]">
               <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
@@ -688,11 +656,8 @@ export default function ClientPortal() {
                         >
                           <div className="relative flex justify-center pt-4 pb-2">
                             <div className="relative ring-2 ring-green-400 ring-offset-2 ring-offset-slate-900 rounded-full">
-                              <img
-                                src={host.avatar || "https://via.placeholder.com/60"}
-                                alt={host.name}
-                                className="w-16 h-16 rounded-full object-cover"
-                              />
+                              <img src={host.avatar || "https://via.placeholder.com/60"} alt={host.name}
+                                className="w-16 h-16 rounded-full object-cover" />
                               <span className="absolute bottom-0 right-0 w-4 h-4 bg-green-500 rounded-full border-2 border-slate-900 shadow-[0_0_8px_rgba(34,197,94,0.8)]" />
                             </div>
                           </div>
@@ -716,33 +681,48 @@ export default function ClientPortal() {
             </>
           ) : (
             <>
-              <div className="w-full flex flex-col gap-3 bg-slate-900/60 backdrop-blur-sm p-4 rounded-2xl border border-blue-500/40 shadow-[0_0_40px_rgba(59,130,246,0.15)]">
-                <p className="text-xs text-blue-200 font-black text-center">{t("filters_title")}</p>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="flex items-center gap-1.5 text-[10px] text-gray-200 font-bold mb-1">
-                      <span className="text-sm">🌍</span> {t("filter_country")}
-                    </label>
-                    <select value={wantCountry} onChange={(e) => setWantCountry(e.target.value)}
-                      className="w-full p-2.5 rounded-lg bg-slate-800/90 text-white text-sm outline-none border border-slate-600 focus:border-blue-400 focus:ring-2 focus:ring-blue-500/40">
-                      <option value="">{t("filter_all")}</option>
-                      {COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
-                    </select>
+              {/* ================ تفضيلات البحث كـ Chips ================ */}
+              <div className="w-full flex flex-col gap-2.5 bg-slate-900/60 backdrop-blur-sm p-3 rounded-2xl border border-blue-500/40 shadow-[0_0_30px_rgba(59,130,246,0.15)]">
+                <p className="text-[10px] text-blue-200 font-black text-center">
+                  {t("filters_title")}
+                </p>
+
+                {/* دولة */}
+                <div>
+                  <p className="flex items-center gap-1 text-[10px] text-gray-300 font-bold mb-1.5">
+                    <span>🌍</span> {t("filter_country")}
+                  </p>
+                  <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
+                    <button type="button" onClick={() => setWantCountry("")} className={chipClass(wantCountry === "")}>
+                      {t("filter_all")}
+                    </button>
+                    {COUNTRY_CHIPS.map((c) => (
+                      <button key={c} type="button" onClick={() => setWantCountry(c)} className={chipClass(wantCountry === c)}>
+                        {c}
+                      </button>
+                    ))}
                   </div>
-                  <div>
-                    <label className="flex items-center gap-1.5 text-[10px] text-gray-200 font-bold mb-1">
-                      <span className="text-sm">🗣️</span> {t("filter_language")}
-                    </label>
-                    <select value={wantLanguage} onChange={(e) => setWantLanguage(e.target.value)}
-                      className="w-full p-2.5 rounded-lg bg-slate-800/90 text-white text-sm outline-none border border-slate-600 focus:border-blue-400 focus:ring-2 focus:ring-blue-500/40">
-                      <option value="">{t("filter_all")}</option>
-                      {LANGUAGES.map((l) => <option key={l} value={l}>{l}</option>)}
-                    </select>
+                </div>
+
+                {/* لغة */}
+                <div>
+                  <p className="flex items-center gap-1 text-[10px] text-gray-300 font-bold mb-1.5">
+                    <span>🗣️</span> {t("filter_language")}
+                  </p>
+                  <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
+                    <button type="button" onClick={() => setWantLanguage("")} className={chipClass(wantLanguage === "")}>
+                      {t("filter_all")}
+                    </button>
+                    {LANGUAGE_CHIPS.map((l) => (
+                      <button key={l} type="button" onClick={() => setWantLanguage(l)} className={chipClass(wantLanguage === l)}>
+                        {l}
+                      </button>
+                    ))}
                   </div>
                 </div>
               </div>
 
-              {/* زر Find Match — تحرّك للأسفل قليلًا بـ mt-3 */}
+              {/* زر المطابقة (مُعرّب) */}
               <button onClick={startMatching} disabled={isMatching}
                 className="mt-3 w-full px-12 py-6 bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 rounded-2xl hover:from-blue-500 hover:via-indigo-500 hover:to-purple-500 disabled:opacity-50 font-black text-2xl shadow-[0_10px_0_#1e3a8a,0_15px_40px_rgba(59,130,246,0.6)] active:shadow-[0_0px_0_#1e3a8a,0_4px_10px_rgba(59,130,246,0.25)] active:translate-y-[10px] transition-all">
                 {isMatching ? t("find_match_searching") : t("find_match_btn")}
@@ -773,11 +753,8 @@ export default function ClientPortal() {
                         >
                           <div className="relative flex justify-center pt-4 pb-2">
                             <div className="relative ring-2 ring-green-400 ring-offset-2 ring-offset-slate-900 rounded-full">
-                              <img
-                                src={host.avatar || "https://via.placeholder.com/60"}
-                                alt={host.name}
-                                className="w-16 h-16 rounded-full object-cover"
-                              />
+                              <img src={host.avatar || "https://via.placeholder.com/60"} alt={host.name}
+                                className="w-16 h-16 rounded-full object-cover" />
                               <span className="absolute bottom-0 right-0 w-4 h-4 bg-green-500 rounded-full border-2 border-slate-900 shadow-[0_0_8px_rgba(34,197,94,0.8)]" />
                             </div>
                           </div>
@@ -843,11 +820,8 @@ export default function ClientPortal() {
                                   : "ring-2 ring-slate-700 ring-offset-2 ring-offset-slate-900"
                               }`}
                             >
-                              <img
-                                src={m.avatar || "https://via.placeholder.com/60"}
-                                alt={m.name}
-                                className="w-16 h-16 rounded-full object-cover"
-                              />
+                              <img src={m.avatar || "https://via.placeholder.com/60"} alt={m.name}
+                                className="w-16 h-16 rounded-full object-cover" />
                               {m.isOnline && (
                                 <span className="absolute bottom-0 right-0 w-4 h-4 bg-green-500 rounded-full border-2 border-slate-900 shadow-[0_0_8px_rgba(34,197,94,0.8)]" />
                               )}
@@ -980,6 +954,58 @@ export default function ClientPortal() {
             className="mt-4 px-8 py-3 bg-red-600 rounded-xl font-bold shadow-[0_5px_0_#991b1b] active:shadow-[0_0px_0_#991b1b] active:translate-y-[5px] hover:bg-red-500 w-full md:w-auto">
             {t("disconnect_btn")}
           </button>
+        </div>
+      )}
+
+      {/* ================ الشريط السفلي ================ */}
+      {!token && (
+        <div
+          className="fixed bottom-0 left-0 right-0 z-40 bg-slate-900/95 backdrop-blur-xl border-t border-white/10 shadow-[0_-4px_20px_rgba(0,0,0,0.5)]"
+          style={{ paddingBottom: "calc(0.5rem + env(safe-area-inset-bottom, 0px))" }}
+        >
+          <div className="flex items-center justify-around px-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setOverlayUrl(null)}
+              className={`flex flex-col items-center gap-0.5 px-4 py-1.5 rounded-xl transition-colors ${
+                !overlayUrl ? "text-blue-400" : "text-gray-400 hover:text-blue-300"
+              }`}
+            >
+              <span className="text-xl">🎯</span>
+              <span className="text-[10px] font-black">{t("nav_match")}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setOverlayUrl("/friends")}
+              className={`flex flex-col items-center gap-0.5 px-4 py-1.5 rounded-xl transition-colors ${
+                overlayUrl === "/friends" ? "text-green-400" : "text-gray-400 hover:text-green-300"
+              }`}
+            >
+              <span className="text-xl">👥</span>
+              <span className="text-[10px] font-black">{t("nav_friends")}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setOverlayUrl("/profile")}
+              className={`flex flex-col items-center gap-0.5 px-4 py-1.5 rounded-xl transition-colors ${
+                overlayUrl === "/profile" ? "text-pink-400" : "text-gray-400 hover:text-pink-300"
+              }`}
+            >
+              <span className="text-xl">👤</span>
+              <span className="text-[10px] font-black">{t("nav_profile")}</span>
+            </button>
+
+            <button
+              type="button"
+              disabled
+              className="flex flex-col items-center gap-0.5 px-4 py-1.5 rounded-xl text-gray-600 opacity-50 cursor-not-allowed"
+            >
+              <span className="text-xl">📺</span>
+              <span className="text-[10px] font-black">{t("nav_live_soon")}</span>
+            </button>
+          </div>
         </div>
       )}
 
