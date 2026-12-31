@@ -1,5 +1,5 @@
 const ar = {
-  // Common
+  // === Common ===
   loading: "جاري التحميل...",
   processing: "جاري التنفيذ...",
   saving: "جاري الحفظ...",
@@ -17,18 +17,22 @@ const ar = {
   online_now: "متصل الآن 🟢",
   offline: "غير متصل",
 
-  // App / Main
+  // === App / Main ===
   app_arabic: "مولاتي",
   app_tagline: "منصة التواصل المرئي العشوائي",
-  client_portal_title: "دخول الزبائن",
+  client_portal_title: "بدء المطابقة",
   client_portal_desc: "ابحث عن شريك محادثة الآن",
   host_portal_title: "بوابة المضيفات",
   host_portal_desc: "ابدئي في استقبال المكالمات واكسبي الأرباح",
   terms_prefix: "بدخولك فإنك توافق على",
   terms_link: "الشروط والأحكام",
+  privacy_link: "سياسة الخصوصية",
+  and_conjunction: "و",
+  age_notice: "+18 — للمستخدمين البالغين فقط",
+  have_account_hint: "لديك حساب؟ اختر بوابتك لتسجيل الدخول",
   all_rights: "Mawlaty | مولاتي — جميع الحقوق محفوظة",
 
-  // Auth
+  // === Auth ===
   login_tab: "دخول",
   signup_tab: "تسجيل جديد",
   email_placeholder: "البريد الإلكتروني",
@@ -43,13 +47,13 @@ const ar = {
   auth_passwords_mismatch: "كلمتا المرور غير متطابقتين",
   auth_nickname_short: "الرجاء إدخال اسم مستعار",
 
-  // Client portal
+  // === Client portal ===
   balance_label: "رصيدك",
   topup_btn: "شحن 🛒",
   friends_btn: "الأصدقاء 👥",
   profile_btn: "الملف",
   logout_btn: "خروج",
-  find_match_btn: "ابدأ المطابقة",   // بدل "Find Match"
+  find_match_btn: "ابدأ المطابقة",
   find_match_searching: "جاري البحث...",
   find_match_hint: "اضغط للبحث عن شريك محادثة عشوائي",
   filters_hint: "فلاتر اختيارية (توسيع البحث تلقائيًا بعد 30 ثانية)",
@@ -62,7 +66,7 @@ const ar = {
   waiting_no_filters: "بدون فلاتر",
   waiting_cancel: "إلغاء البحث",
 
-  // Call room
+  // === Call room ===
   connected_room: "متصل بالغرفة:",
   partner_fallback: "شريك",
   anonymous_user: "مستخدم مجهول",
@@ -92,7 +96,7 @@ const ar = {
   overlay_friends: "الأصدقاء",
   overlay_missions: "المهام",
 
-  // Host portal
+  // === Host portal ===
   withdrawable_balance: "قابل للسحب",
   total_earned: "إجمالي الأرباح",
   missions_btn: "المهام 🎯",
@@ -117,7 +121,7 @@ const ar = {
   client_fallback: "زبون",
   host_logout_btn: "تسجيل خروج",
 
-  // Profile
+  // === Profile ===
   profile_title: "ملفي الشخصي",
   profile_change_photo: "تغيير الصورة",
   profile_photo_uploaded: "تم رفع الصورة بنجاح! لا تنسَ حفظ التغييرات.",
@@ -136,7 +140,7 @@ const ar = {
   profile_save_error: "خطأ أثناء الحفظ:",
   profile_login_required: "يجب تسجيل الدخول أولاً للوصول إلى الملف الشخصي.",
 
-  // Store
+  // === Store ===
   store_title: "🛒 متجر العملات",
   store_balance: "رصيدك:",
   store_popular: "الأكثر مبيعاً 🔥",
@@ -147,7 +151,7 @@ const ar = {
   store_success_2: "عملة بنجاح! 🎉",
   store_error: "حدث خطأ في الاتصال بالخادم",
 
-  // Friends
+  // === Friends ===
   friends_title: "👥 أصدقائي",
   friends_requests: "طلبات الصداقة الواردة",
   friends_accept: "قبول",
@@ -158,7 +162,7 @@ const ar = {
   friends_user_fallback: "مستخدم",
   login_required_short: "يجب تسجيل الدخول أولاً.",
 
-  // Chat
+  // === Chat ===
   chat_paid_desc: "محادثة مدفوعة (5 عملات للرسالة)",
   chat_free_desc: "محادثة مجانية (حساب مضيفة)",
   chat_start_hint: "ابدأ المحادثة بإرسال رسالة...",
@@ -168,7 +172,7 @@ const ar = {
   chat_friend_fallback: "صديق",
   chat_insufficient: "رصيدك غير كافٍ. تكلفة الرسالة 5 عملات.",
 
-  // Missions
+  // === Missions ===
   missions_title: "🎯 مهام المضيفة",
   missions_daily: "المهام اليومية",
   missions_weekly: "المهام الأسبوعية",
@@ -192,7 +196,7 @@ const ar = {
   missions_weekly_online_t: "التواجد المستمر",
   missions_weekly_online_d: "ابقي متصلة 300 دقيقة خلال الأسبوع",
 
-  // Admin gate
+  // === Admin gate ===
   admin_gate_title: "بوابة دخول الإدارة",
   admin_gate_code_ph: "رمز الدخول السري",
   admin_gate_verify: "تحقق",
@@ -206,7 +210,7 @@ const ar = {
   admin_login_invalid_role: "هذا الحساب لا يملك صلاحية دخول الإدارة",
   login_failed: "فشل تسجيل الدخول",
 
-  // Face verify
+  // === Face verify ===
   face_verify_title: "التحقق المبدئي من الوجه",
   face_verify_camera_loading: "جاري تشغيل الكاميرا...",
   face_verify_model_loading: "جاري تحميل نموذج التحقق بالذكاء الاصطناعي...",
@@ -223,7 +227,7 @@ const ar = {
   face_verify_fail: "فشل تشغيل الكاميرا أو نموذج التحقق",
   face_verify_note: "تتم المعالجة داخل جهازك ولا يُرسل الفيديو إلى أي خادم. هذه موافقة مبدئية فقط وتحتاج موافقة الإدارة النهائية.",
 
-  // Server errors (translated client-side)
+  // === Server errors (translated client-side) ===
   srv_insufficient_for_gift: "رصيدك غير كافٍ لإرسال هذه الهدية",
   srv_invalid_gift: "هدية غير صالحة",
   srv_no_active_session: "لا توجد جلسة نشطة",
@@ -236,7 +240,12 @@ const ar = {
   srv_insufficient_balance: "رصيد غير كافٍ",
   srv_invalid_role: "دور غير صالح للمطابقة",
   srv_no_match: "بانتظار شريك مناسب",
-    // UI improvements
+  srv_partner_offline: "هذا الشخص غير متصل الآن",
+  srv_partner_busy: "هذا الشخص في مكالمة حالية",
+  srv_same_role: "يجب أن يكون الطرف الآخر من نوع مختلف",
+  srv_client_insufficient: "رصيد الزبون غير كافٍ",
+
+  // === UI improvements ===
   hosts_online_now: "مضيفة متصلة الآن",
   filters_title: "تفضيلات البحث (اختياري)",
   wait_time_hint: "متوسط الانتظار: 8-15 ثانية",
@@ -249,15 +258,14 @@ const ar = {
   reconnect_now: "إعادة اتصال",
   direct_connecting: "جاري الاتصال...",
   level_short: "مستوى",
-  srv_partner_offline: "هذا الشخص غير متصل الآن",
-  srv_partner_busy: "هذا الشخص في مكالمة حالية",
-  srv_same_role: "يجب أن يكون الطرف الآخر من نوع مختلف",
-  srv_client_insufficient: "رصيد الزبون غير كافٍ",
-    // Short button labels
+
+  // === Short button labels ===
   btn_topup_label: "شحن",
-  btn_friends_label: "الأصدقاء",   // بدل "أصدقاء",
-  btn_profile_label: "الملف",      // بدل "حسابي"
+  btn_friends_label: "الأصدقاء",
+  btn_profile_label: "الملف",
   btn_logout_label: "خروج",
+
+  // === Bottom navigation ===
   nav_match: "المطابقة",
   nav_friends: "الأصدقاء",
   nav_profile: "الملف",
@@ -265,7 +273,7 @@ const ar = {
 } as const;
 
 const en: Record<keyof typeof ar, string> = {
-  // Common
+  // === Common ===
   loading: "Loading...",
   processing: "Processing...",
   saving: "Saving...",
@@ -283,18 +291,22 @@ const en: Record<keyof typeof ar, string> = {
   online_now: "Online now 🟢",
   offline: "Offline",
 
-  // App / Main
+  // === App / Main ===
   app_arabic: "Mawlaty",
   app_tagline: "Random video chat platform",
-  client_portal_title: "Client Portal",
+  client_portal_title: "Start Matching",
   client_portal_desc: "Find a chat partner now",
   host_portal_title: "Host Portal",
   host_portal_desc: "Start receiving calls and earn",
   terms_prefix: "By entering, you agree to",
   terms_link: "Terms & Conditions",
+  privacy_link: "Privacy Policy",
+  and_conjunction: "and",
+  age_notice: "18+ — For adults only",
+  have_account_hint: "Already have an account? Choose your portal to sign in",
   all_rights: "Mawlaty — All rights reserved",
 
-  // Auth
+  // === Auth ===
   login_tab: "Sign in",
   signup_tab: "Sign up",
   email_placeholder: "Email",
@@ -309,7 +321,7 @@ const en: Record<keyof typeof ar, string> = {
   auth_passwords_mismatch: "Passwords don't match",
   auth_nickname_short: "Please enter a nickname",
 
-  // Client portal
+  // === Client portal ===
   balance_label: "Balance",
   topup_btn: "Top up 🛒",
   friends_btn: "Friends 👥",
@@ -328,7 +340,7 @@ const en: Record<keyof typeof ar, string> = {
   waiting_no_filters: "No filters",
   waiting_cancel: "Cancel search",
 
-  // Call room
+  // === Call room ===
   connected_room: "Connected to room:",
   partner_fallback: "Partner",
   anonymous_user: "Anonymous user",
@@ -358,7 +370,7 @@ const en: Record<keyof typeof ar, string> = {
   overlay_friends: "Friends",
   overlay_missions: "Missions",
 
-  // Host portal
+  // === Host portal ===
   withdrawable_balance: "Withdrawable",
   total_earned: "Total earnings",
   missions_btn: "Missions 🎯",
@@ -383,7 +395,7 @@ const en: Record<keyof typeof ar, string> = {
   client_fallback: "Client",
   host_logout_btn: "Sign out",
 
-  // Profile
+  // === Profile ===
   profile_title: "My Profile",
   profile_change_photo: "Change photo",
   profile_photo_uploaded: "Photo uploaded! Don't forget to save.",
@@ -402,7 +414,7 @@ const en: Record<keyof typeof ar, string> = {
   profile_save_error: "Error saving:",
   profile_login_required: "Please sign in to access your profile.",
 
-  // Store
+  // === Store ===
   store_title: "🛒 Coins Store",
   store_balance: "Balance:",
   store_popular: "Most popular 🔥",
@@ -413,7 +425,7 @@ const en: Record<keyof typeof ar, string> = {
   store_success_2: "coins successfully! 🎉",
   store_error: "Connection error",
 
-  // Friends
+  // === Friends ===
   friends_title: "👥 My Friends",
   friends_requests: "Incoming friend requests",
   friends_accept: "Accept",
@@ -424,7 +436,7 @@ const en: Record<keyof typeof ar, string> = {
   friends_user_fallback: "User",
   login_required_short: "Please sign in first.",
 
-  // Chat
+  // === Chat ===
   chat_paid_desc: "Paid chat (5 coins per message)",
   chat_free_desc: "Free chat (host account)",
   chat_start_hint: "Start the conversation with a message...",
@@ -434,7 +446,7 @@ const en: Record<keyof typeof ar, string> = {
   chat_friend_fallback: "Friend",
   chat_insufficient: "Insufficient balance. Message costs 5 coins.",
 
-  // Missions
+  // === Missions ===
   missions_title: "🎯 Host Missions",
   missions_daily: "Daily missions",
   missions_weekly: "Weekly missions",
@@ -458,7 +470,7 @@ const en: Record<keyof typeof ar, string> = {
   missions_weekly_online_t: "Consistent presence",
   missions_weekly_online_d: "Stay online for 300 minutes during the week",
 
-  // Admin gate
+  // === Admin gate ===
   admin_gate_title: "Admin Portal",
   admin_gate_code_ph: "Secret access code",
   admin_gate_verify: "Verify",
@@ -472,7 +484,7 @@ const en: Record<keyof typeof ar, string> = {
   admin_login_invalid_role: "This account doesn't have admin access",
   login_failed: "Login failed",
 
-  // Face verify
+  // === Face verify ===
   face_verify_title: "Initial Face Verification",
   face_verify_camera_loading: "Starting camera...",
   face_verify_model_loading: "Loading AI verification model...",
@@ -489,7 +501,7 @@ const en: Record<keyof typeof ar, string> = {
   face_verify_fail: "Camera or verification model failed to start",
   face_verify_note: "Processing happens on your device - no video is sent to any server. This is an initial verification only and requires final admin approval.",
 
-  // Server errors
+  // === Server errors ===
   srv_insufficient_for_gift: "Insufficient balance to send this gift",
   srv_invalid_gift: "Invalid gift",
   srv_no_active_session: "No active session",
@@ -502,7 +514,12 @@ const en: Record<keyof typeof ar, string> = {
   srv_insufficient_balance: "Insufficient balance",
   srv_invalid_role: "Invalid role for matching",
   srv_no_match: "Waiting for a suitable match",
-    // UI improvements
+  srv_partner_offline: "This person is offline",
+  srv_partner_busy: "This person is in a call",
+  srv_same_role: "Partner must have a different role",
+  srv_client_insufficient: "Client balance insufficient",
+
+  // === UI improvements ===
   hosts_online_now: "hosts online now",
   filters_title: "Search preferences (optional)",
   wait_time_hint: "Average wait: 8-15 seconds",
@@ -515,19 +532,18 @@ const en: Record<keyof typeof ar, string> = {
   reconnect_now: "Reconnect",
   direct_connecting: "Connecting...",
   level_short: "Lv.",
-  srv_partner_offline: "This person is offline",
-  srv_partner_busy: "This person is in a call",
-  srv_same_role: "Partner must have a different role",
-  srv_client_insufficient: "Client balance insufficient",
-    // Short button labels
+
+  // === Short button labels ===
   btn_topup_label: "Top up",
   btn_friends_label: "Friends",
   btn_profile_label: "Profile",
   btn_logout_label: "Exit",
+
+  // === Bottom navigation ===
   nav_match: "Match",
   nav_friends: "Friends",
   nav_profile: "Profile",
-  nav_live_soon: "Live soon"
+  nav_live_soon: "Live soon",
 };
 
 export const translations = { ar, en };
