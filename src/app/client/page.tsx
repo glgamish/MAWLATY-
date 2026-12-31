@@ -25,7 +25,6 @@ const GIFT_PALETTE = [
   { bg: "bg-pink-600",   sh: "#9d174d" },
 ];
 
-// خلفية معبّرة: شخصان في مكالمة فيديو + فقاعات دردشة
 const BG_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400">
 <defs>
 <linearGradient id="a" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -544,10 +543,8 @@ export default function ClientPortal() {
     <main className="flex flex-col items-center justify-start min-h-screen text-white select-none overflow-x-hidden w-full relative">
       {/* ================ خلفية معبّرة ================ */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden -z-0">
-        {/* تدرج أساسي */}
         <div className="absolute inset-0 bg-gradient-to-br from-slate-950 via-[#0a0e1a] to-slate-950" />
 
-        {/* هالات ملونة */}
         <div
           className="absolute -top-40 -right-32 w-[420px] h-[420px] rounded-full bg-blue-600/30 blur-[110px] animate-pulse"
           style={{ animationDuration: "8s" }}
@@ -558,7 +555,6 @@ export default function ClientPortal() {
         />
         <div className="absolute -bottom-40 left-1/2 -translate-x-1/2 w-[450px] h-[450px] rounded-full bg-purple-600/20 blur-[110px]" />
 
-        {/* نقش نقاط خفيف */}
         <div
           className="absolute inset-0 opacity-[0.12]"
           style={{
@@ -567,7 +563,6 @@ export default function ClientPortal() {
           }}
         />
 
-        {/* رسمة معبّرة: شخصان يتحدثان + فقاعات دردشة */}
         <div
           className="absolute inset-0"
           style={{
@@ -579,7 +574,6 @@ export default function ClientPortal() {
           }}
         />
 
-        {/* تعتيم سفلي لإبراز المحتوى */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
       </div>
 
@@ -607,15 +601,17 @@ export default function ClientPortal() {
             </button>
           </div>
 
-          {/* يمين: أزرار التنقل */}
+          {/* يمين: أزرار التنقل — التسميات ظاهرة دائمًا */}
           <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={() => setOverlayUrl("/friends")}
               className="flex items-center gap-1 px-2 md:px-3 py-2 rounded-lg bg-slate-800/80 hover:bg-green-600/40 border border-slate-700 hover:border-green-500/60 transition-colors"
             >
-              <span className="text-base">👥</span>
-              <span className="hidden md:inline text-xs font-bold text-gray-200">{t("btn_friends_label")}</span>
+              <span className="hidden md:inline text-base">👥</span>
+              <span className="text-[11px] md:text-xs font-bold text-gray-200 whitespace-nowrap">
+                {t("btn_friends_label")}
+              </span>
             </button>
 
             <button
@@ -623,16 +619,20 @@ export default function ClientPortal() {
               onClick={() => setOverlayUrl("/profile")}
               className="flex items-center gap-1 px-2 md:px-3 py-2 rounded-lg bg-slate-800/80 hover:bg-blue-600/40 border border-slate-700 hover:border-blue-500/60 transition-colors"
             >
-              <span className="text-base">👤</span>
-              <span className="hidden md:inline text-xs font-bold text-gray-200">{t("btn_profile_label")}</span>
+              <span className="hidden md:inline text-base">👤</span>
+              <span className="text-[11px] md:text-xs font-bold text-gray-200 whitespace-nowrap">
+                {t("btn_profile_label")}
+              </span>
             </button>
 
             <button
               onClick={() => { handleDisconnect(); supabase.auth.signOut(); }}
               className="flex items-center gap-1 px-2 md:px-3 py-2 rounded-lg bg-slate-800/80 hover:bg-red-600/40 border border-slate-700 hover:border-red-500/60 transition-colors"
             >
-              <span className="text-base">🚪</span>
-              <span className="hidden md:inline text-xs font-bold text-gray-200">{t("btn_logout_label")}</span>
+              <span className="hidden md:inline text-base">🚪</span>
+              <span className="text-[11px] md:text-xs font-bold text-gray-200 whitespace-nowrap">
+                {t("btn_logout_label")}
+              </span>
             </button>
           </div>
         </div>
@@ -742,8 +742,9 @@ export default function ClientPortal() {
                 </div>
               </div>
 
+              {/* زر Find Match — تحرّك للأسفل قليلًا بـ mt-3 */}
               <button onClick={startMatching} disabled={isMatching}
-                className="w-full px-12 py-6 bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 rounded-2xl hover:from-blue-500 hover:via-indigo-500 hover:to-purple-500 disabled:opacity-50 font-black text-2xl shadow-[0_10px_0_#1e3a8a,0_15px_40px_rgba(59,130,246,0.6)] active:shadow-[0_0px_0_#1e3a8a,0_4px_10px_rgba(59,130,246,0.25)] active:translate-y-[10px] transition-all">
+                className="mt-3 w-full px-12 py-6 bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 rounded-2xl hover:from-blue-500 hover:via-indigo-500 hover:to-purple-500 disabled:opacity-50 font-black text-2xl shadow-[0_10px_0_#1e3a8a,0_15px_40px_rgba(59,130,246,0.6)] active:shadow-[0_0px_0_#1e3a8a,0_4px_10px_rgba(59,130,246,0.25)] active:translate-y-[10px] transition-all">
                 {isMatching ? t("find_match_searching") : t("find_match_btn")}
               </button>
 

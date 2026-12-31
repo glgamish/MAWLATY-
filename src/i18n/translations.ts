@@ -255,8 +255,8 @@ const ar = {
   srv_client_insufficient: "رصيد الزبون غير كافٍ",
     // Short button labels
   btn_topup_label: "شحن",
-  btn_friends_label: "أصدقاء",
-  btn_profile_label: "حسابي",
+  btn_friends_label: "الأصدقاء",   // بدل "أصدقاء",
+  btn_profile_label: "الملف",      // بدل "حسابي"
   btn_logout_label: "خروج",
 } as const;
 
