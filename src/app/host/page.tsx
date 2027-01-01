@@ -7,14 +7,20 @@ import { useSequentialRoomConnectDisconnect } from "@livekit/components-react";
 import { supabase } from "../../utils/supabaseClient";
 import AdminGateLogo from "../../components/AdminGateLogo";
 import HeroAnimation from "../../components/HeroAnimation";
+import AnimatedBackground from "../../components/AnimatedBackground";
 import HostFaceVerify from "../../components/HostFaceVerify";
 import { BeautyVideoProcessor, BeautyPreset } from "../../utils/beautyProcessor";
 import { authedFetch } from "../../utils/authedFetch";
 import { useLang } from "../../i18n";
 
+interface RecentCall {
+  partnerId: string; name: string; avatar: string | null;
+  role: "user" | "host"; level: number; isOnline: boolean; lastCallAt: string;
+}
+
 export default function HostPortal() {
   const router = useRouter();
-  const { t } = useLang();
+  const { t, translateServerError, locale } = useLang();
 
   const beautyPresets: { value: BeautyPreset; label: string }[] = [
     { value: "none", label: t("beauty_none") },
@@ -41,8 +47,10 @@ export default function HostPortal() {
   const [isMatching, setIsMatching] = useState(false);
   const [isWaiting, setIsWaiting] = useState(false);
   const [standbySeconds, setStandbySeconds] = useState(0);
+  const [directConnecting, setDirectConnecting] = useState<string | null>(null);
 
   const [activeGift, setActiveGift] = useState<string | null>(null);
+  const [recentCalls, setRecentCalls] = useState<RecentCall[]>([]);
 
   const [partnerId, setPartnerId] = useState<string | null>(null);
   const [partnerProfile, setPartnerProfile] = useState<any>(null);
@@ -65,6 +73,17 @@ export default function HostPortal() {
   const room = useMemo(() => new Room(), []);
   const { connect, disconnect } = useSequentialRoomConnectDisconnect(room);
   const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
+
+  const formatRelativeTime = (iso: string) => {
+    const diff = Date.now() - new Date(iso).getTime();
+    const mins = Math.floor(diff / 60000);
+    if (mins < 1) return locale === "ar" ? "الآن" : "just now";
+    if (mins < 60) return locale === "ar" ? `منذ ${mins} د` : `${mins}m ago`;
+    const h = Math.floor(mins / 60);
+    if (h < 24) return locale === "ar" ? `منذ ${h} س` : `${h}h ago`;
+    const d = Math.floor(h / 24);
+    return locale === "ar" ? `منذ ${d} ي` : `${d}d ago`;
+  };
 
   const hideOldOverlayButton = (doc: Document) => {
     const hide = () => {
@@ -190,6 +209,18 @@ export default function HostPortal() {
     }
     return () => clearInterval(walletInterval);
   }, [token, session]);
+
+  // جلب آخر المكالمات
+  useEffect(() => {
+    if (!session?.user?.id || token || !API_URL) return;
+    (async () => {
+      try {
+        const res = await authedFetch(`${API_URL}/api/recent-matches`);
+        const data = await res.json();
+        setRecentCalls(Array.isArray(data.matches) ? data.matches : []);
+      } catch (e) { console.error("recent calls error:", e); }
+    })();
+  }, [session, token, API_URL]);
 
   useEffect(() => {
     if (!token || !livekitUrl) return;
@@ -335,6 +366,32 @@ export default function HostPortal() {
       }).catch(() => {});
     }
     setIsWaiting(false);
+  };
+
+  const handleDirectMatch = async (targetPartnerId: string) => {
+    if (isMatching || directConnecting) return;
+    setDirectConnecting(targetPartnerId);
+    try {
+      if (isWaiting) {
+        await authedFetch(`${API_URL}/api/cancel`, {
+          method: "POST", body: JSON.stringify({}),
+        }).catch(() => {});
+        setIsWaiting(false);
+      }
+      const res = await authedFetch(`${API_URL}/api/match/direct`, {
+        method: "POST", body: JSON.stringify({ partnerId: targetPartnerId }),
+      });
+      const data = await res.json();
+      if (!res.ok) { alert(translateServerError(data.error) || t("error")); return; }
+      if (data.matched) {
+        setToken(data.token); setRoomName(data.roomName); setLivekitUrl(data.url);
+        setPartnerId(targetPartnerId);
+      }
+    } catch (err: any) {
+      alert(err.message || t("connection_error"));
+    } finally {
+      setDirectConnecting(null);
+    }
   };
 
   const changeBeauty = (preset: BeautyPreset) => {
@@ -489,69 +546,55 @@ export default function HostPortal() {
 
   if (wallet?.role === "host" && wallet?.onboarding_status === "approved") {
     return (
-      <main className="flex flex-col items-center justify-start min-h-screen bg-gradient-to-b from-black via-slate-950 to-neutral-950 text-white select-none relative overflow-x-hidden w-full">
+      <main className="flex flex-col items-center justify-start min-h-screen text-white select-none overflow-x-hidden w-full relative">
+        <AnimatedBackground />
+
         {activeGift && (
           <div className="absolute inset-0 flex items-center justify-center z-50 pointer-events-none">
             <div className="text-9xl animate-bounce drop-shadow-[0_0_30px_rgba(255,255,255,0.8)]">{activeGift}</div>
           </div>
         )}
 
+        {/* الشريط العلوي المبسّط */}
         <div
-          className="relative z-20 w-full bg-gray-800/95 backdrop-blur px-3 md:px-4 pb-3 md:pb-4 flex flex-wrap justify-between items-center shadow-lg border-b border-pink-500/20 gap-2"
+          className="relative z-20 w-full bg-slate-900/85 backdrop-blur-xl border-b border-white/10 shadow-[0_4px_20px_rgba(0,0,0,0.5)]"
           style={{ paddingTop: "calc(0.75rem + env(safe-area-inset-top, 24px))" }}
         >
-          <div className="flex flex-wrap gap-3 md:gap-5 items-center">
-            <div className="flex items-center gap-2 bg-gray-900 px-3 py-2 rounded-xl border border-yellow-600/40">
-              <span className="text-2xl">🪙</span>
-              <div className="flex flex-col leading-tight">
-                <span className="text-[10px] text-gray-400">{t("withdrawable_balance")}</span>
-                <span className="text-lg md:text-xl font-black text-yellow-400">{wallet?.balance_coins || 0}</span>
+          <div className="px-3 md:px-4 pb-3 md:pb-4 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 bg-gradient-to-br from-yellow-900/40 to-yellow-950/70 px-2.5 py-1.5 rounded-xl border border-yellow-500/50">
+                <span className="text-base">🪙</span>
+                <span className="text-sm md:text-base font-black text-yellow-300">{wallet?.balance_coins || 0}</span>
+              </div>
+              <div className="flex items-center gap-1.5 bg-gradient-to-br from-green-900/40 to-green-950/70 px-2.5 py-1.5 rounded-xl border border-green-500/50">
+                <span className="text-base">💰</span>
+                <span className="text-sm md:text-base font-black text-green-300">{wallet?.total_earned_coins || 0}</span>
               </div>
             </div>
-            <div className="flex items-center gap-2 bg-gray-900 px-3 py-2 rounded-xl border border-green-600/40">
-              <span className="text-2xl">💰</span>
-              <div className="flex flex-col leading-tight">
-                <span className="text-[10px] text-gray-400">{t("total_earned")}</span>
-                <span className="text-lg md:text-xl font-black text-green-400">{wallet?.total_earned_coins || 0}</span>
-              </div>
-            </div>
-            <button type="button" onClick={() => setOverlayUrl("/store")}
-              className="text-xs md:text-sm bg-yellow-600 px-3 py-2 rounded-lg hover:bg-yellow-700 font-bold text-black shadow-lg">
-              {t("topup_btn")}
-            </button>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2 md:gap-3">
-            <button type="button" onClick={() => setOverlayUrl("/host/missions")}
-              className="text-xs md:text-sm bg-purple-600 px-3 py-2 rounded-lg hover:bg-purple-700 transition-colors">
-              {t("missions_btn")}
-            </button>
-            <button type="button" onClick={() => setOverlayUrl("/friends")}
-              className="text-xs md:text-sm bg-green-600 px-3 py-2 rounded-lg hover:bg-green-700 transition-colors">
-              {t("friends_btn")}
-            </button>
-            <button type="button" onClick={() => setOverlayUrl("/profile")}
-              className="text-xs md:text-sm bg-pink-600 px-3 py-2 rounded-lg hover:bg-pink-700">
-              {t("profile_btn")}
-            </button>
-            <button onClick={() => { handleDisconnect(); supabase.auth.signOut(); }}
-              className="text-xs md:text-sm bg-red-600 px-3 py-2 rounded-lg hover:bg-red-700">
-              {t("logout_btn")}
+            <button
+              type="button"
+              onClick={() => setOverlayUrl("/store")}
+              className="relative flex items-center gap-1.5 px-3 md:px-5 py-2 md:py-2.5 rounded-xl bg-gradient-to-br from-yellow-400 via-amber-500 to-orange-500 text-black font-black text-xs md:text-sm shadow-[0_4px_0_#92400e,0_8px_18px_rgba(234,179,8,0.45)] active:translate-y-[3px] active:shadow-[0_1px_0_#92400e,0_4px_8px_rgba(234,179,8,0.3)] hover:from-yellow-300 hover:to-amber-400 transition-all"
+            >
+              <span className="text-base md:text-lg">🛒</span>
+              <span>{t("btn_topup_label")}</span>
             </button>
           </div>
         </div>
 
-        <h1 className="text-2xl md:text-3xl font-black mt-4 mb-6 bg-gradient-to-r from-pink-400 to-fuchsia-400 bg-clip-text text-transparent">
-          Mawlaty | {t("app_arabic")}
-        </h1>
-
+        {/* المحتوى */}
         {!token ? (
-          <div className="relative z-10 w-full max-w-md flex flex-col items-center gap-4 px-4 pt-2 pb-10">
+          <div className="relative z-10 w-full max-w-md flex flex-col items-center gap-4 px-4 pt-6 pb-28">
+            <h1 className="text-2xl md:text-3xl font-black bg-gradient-to-r from-pink-400 via-fuchsia-400 to-purple-400 bg-clip-text text-transparent text-center">
+              Mawlaty | {t("app_arabic")}
+            </h1>
+
             {isWaiting ? (
               <>
-                <div className="flex flex-col items-center gap-2 w-full bg-gray-800/70 border border-yellow-500/40 rounded-2xl p-5">
+                <div className="flex flex-col items-center gap-2 w-full bg-slate-900/60 backdrop-blur border border-yellow-500/40 rounded-2xl p-5">
                   <span className="text-xs text-gray-400">{t("standby_online_label")}</span>
-                  <p className="text-yellow-400 text-base md:text-lg font-bold animate-pulse">
+                  <p className="text-yellow-400 text-base md:text-lg font-bold animate-pulse text-center">
                     {t("standby_online_msg")}
                   </p>
                   <div className="text-3xl font-black text-yellow-300 tracking-widest font-mono">
@@ -559,13 +602,13 @@ export default function HostPortal() {
                   </div>
                 </div>
                 <button onClick={cancelWaiting}
-                  className="px-6 py-3 bg-gray-700 rounded-xl hover:bg-gray-600 font-bold shadow-[0_4px_0_#374151] active:shadow-[0_0px_0_#374151] active:translate-y-[4px]">
+                  className="px-6 py-3 bg-slate-700 rounded-xl hover:bg-slate-600 font-bold shadow-[0_4px_0_#1e293b] active:shadow-[0_0px_0_#1e293b] active:translate-y-[4px]">
                   {t("standby_cancel")}
                 </button>
               </>
             ) : (
               <>
-                <div className="flex flex-col items-center gap-2 w-full bg-gray-800/60 border border-gray-700 rounded-2xl p-4">
+                <div className="flex flex-col items-center gap-2 w-full bg-slate-900/60 backdrop-blur border border-slate-700 rounded-2xl p-4">
                   <span className="flex items-center gap-2 text-sm text-gray-300">
                     <span className="w-2.5 h-2.5 rounded-full bg-red-500" />
                     {t("standby_offline")}
@@ -574,20 +617,96 @@ export default function HostPortal() {
                 </div>
 
                 <button onClick={startMatching} disabled={isMatching}
-                  className="w-full px-8 py-5 bg-gradient-to-r from-pink-600 to-fuchsia-600 rounded-2xl hover:from-pink-500 hover:to-fuchsia-500 disabled:opacity-50 font-black text-lg md:text-xl shadow-[0_8px_0_#9d174d,0_12px_20px_rgba(236,72,153,0.35)] active:shadow-[0_0px_0_#9d174d,0_4px_8px_rgba(236,72,153,0.2)] active:translate-y-[8px] transition-all">
+                  className="w-full px-8 py-5 bg-gradient-to-r from-pink-600 via-fuchsia-600 to-purple-600 rounded-2xl hover:from-pink-500 hover:via-fuchsia-500 hover:to-purple-500 disabled:opacity-50 font-black text-lg md:text-xl shadow-[0_8px_0_#9d174d,0_12px_20px_rgba(236,72,153,0.35)] active:shadow-[0_0px_0_#9d174d,0_4px_8px_rgba(236,72,153,0.2)] active:translate-y-[8px] transition-all">
                   {isMatching ? t("standby_btn_connecting") : t("standby_btn")}
                 </button>
               </>
             )}
+
+            {/* آخر المكالمات */}
+            <div className="w-full mt-2">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-base font-black text-white flex items-center gap-2">
+                  <span className="text-xl">📞</span>
+                  {t("host_recent_calls_title")}
+                </h3>
+                {recentCalls.length > 0 && (
+                  <span className="text-[10px] text-gray-300 bg-slate-800/70 px-2 py-0.5 rounded-full border border-slate-700">
+                    {recentCalls.length}
+                  </span>
+                )}
+              </div>
+
+              {recentCalls.length === 0 ? (
+                <div className="relative overflow-hidden bg-gradient-to-br from-slate-800/60 via-slate-900/50 to-black/40 border border-slate-700/60 rounded-2xl p-8 text-center">
+                  <div className="text-5xl mb-3 opacity-70">📞</div>
+                  <p className="text-sm text-gray-100 font-black mb-1">{t("host_recent_calls_empty")}</p>
+                  <p className="text-xs text-gray-400">{t("host_recent_calls_empty_sub")}</p>
+                </div>
+              ) : (
+                <div className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1">
+                  {recentCalls.slice(0, 6).map((m) => {
+                    const connecting = directConnecting === m.partnerId;
+                    const canReconnect = m.isOnline && !isMatching && directConnecting === null;
+                    return (
+                      <button
+                        key={m.partnerId}
+                        onClick={() => handleDirectMatch(m.partnerId)}
+                        disabled={!canReconnect}
+                        className={`relative flex-shrink-0 w-36 rounded-2xl overflow-hidden border-2 transition-all ${
+                          canReconnect
+                            ? "bg-gradient-to-b from-blue-700/50 via-blue-900/60 to-slate-900 border-blue-500/60 shadow-[0_8px_20px_rgba(59,130,246,0.3)] hover:border-blue-400 active:scale-95"
+                            : "bg-slate-800/50 border-slate-700/50 opacity-70"
+                        }`}
+                      >
+                        <div className="relative flex justify-center pt-4 pb-2">
+                          <div
+                            className={`relative rounded-full ${
+                              m.isOnline
+                                ? "ring-2 ring-green-400 ring-offset-2 ring-offset-slate-900"
+                                : "ring-2 ring-slate-700 ring-offset-2 ring-offset-slate-900"
+                            }`}
+                          >
+                            <img src={m.avatar || "https://via.placeholder.com/60"} alt={m.name}
+                              className="w-16 h-16 rounded-full object-cover" />
+                            {m.isOnline && (
+                              <span className="absolute bottom-0 right-0 w-4 h-4 bg-green-500 rounded-full border-2 border-slate-900 shadow-[0_0_8px_rgba(34,197,94,0.8)]" />
+                            )}
+                          </div>
+                        </div>
+                        <div className="px-2 pb-2 text-center">
+                          <p className="text-xs font-black text-white truncate">{m.name}</p>
+                          <p className="text-[10px] text-gray-300 font-bold mt-0.5">
+                            👤 {t("client_fallback")}
+                          </p>
+                          <p className="text-[9px] text-gray-400 mt-0.5">{formatRelativeTime(m.lastCallAt)}</p>
+                        </div>
+                        <div className="px-2 pb-3">
+                          <div
+                            className={`w-full text-[10px] font-black text-center py-1.5 rounded-lg ${
+                              canReconnect
+                                ? "bg-blue-600 text-white shadow-[0_2px_0_#1d4ed8]"
+                                : "bg-slate-700/60 text-gray-400"
+                            }`}
+                          >
+                            {connecting ? t("direct_connecting") : canReconnect ? t("reconnect_now") : t("offline")}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         ) : (
-          <div className="relative z-10 flex flex-col items-center w-full px-2 md:px-0 pb-10">
-            <p className="mb-4 text-sm md:text-base text-green-400 font-bold">
+          <div className="relative z-10 flex flex-col items-center w-full max-w-md px-4 pt-6 pb-10">
+            <p className="mb-4 text-sm md:text-base text-green-400 font-bold bg-slate-900/60 backdrop-blur px-3 py-1 rounded-full border border-green-500/30">
               {t("connected_room")} {roomName}
             </p>
 
             {partnerProfile && (
-              <div className="absolute top-0 right-2 md:right-0 bg-gray-800/95 p-3 md:p-4 rounded-xl flex flex-col items-end gap-2 z-20 shadow-lg border border-gray-600">
+              <div className="absolute top-0 right-2 md:right-0 bg-slate-900/95 backdrop-blur p-3 md:p-4 rounded-xl flex flex-col items-end gap-2 z-20 shadow-lg border border-slate-600">
                 <div className="flex items-center gap-2 md:gap-4">
                   <img src={partnerProfile.avatar_url || "https://via.placeholder.com/50"} alt="Avatar"
                     className="w-10 h-10 md:w-12 md:h-12 rounded-full object-cover border-2 border-pink-500" />
@@ -609,7 +728,7 @@ export default function HostPortal() {
               </div>
             )}
 
-            <div className="relative w-full max-w-4xl h-[55vh] md:h-[65vh] bg-black rounded-2xl overflow-hidden border border-gray-700 shadow-2xl">
+            <div className="relative w-full h-[55vh] md:h-[65vh] bg-black rounded-2xl overflow-hidden border border-gray-700 shadow-2xl">
               <div onClick={() => setIsLocalMain(false)}
                 className={`absolute bg-black flex items-center justify-center overflow-hidden transition-all duration-200 cursor-pointer ${
                   isLocalMain ? "bottom-3 right-3 w-28 h-36 md:w-40 md:h-52 z-20 rounded-lg border-2 border-pink-500 shadow-xl"
@@ -636,7 +755,7 @@ export default function HostPortal() {
               </button>
             </div>
 
-            <div className="flex items-center gap-1.5 mt-4 bg-gray-800/80 rounded-full p-1.5 border border-gray-700">
+            <div className="flex items-center gap-1.5 mt-4 bg-slate-900/80 backdrop-blur rounded-full p-1.5 border border-slate-700">
               <span className="text-[11px] text-gray-400 px-2">{t("beauty_filter_label")}</span>
               {beautyPresets.map(({ value, label }) => (
                 <button key={value} type="button" onClick={() => changeBeauty(value)}
@@ -655,10 +774,75 @@ export default function HostPortal() {
           </div>
         )}
 
+        {/* الشريط السفلي */}
+        {!token && (
+          <div
+            className="fixed bottom-0 left-0 right-0 z-40 bg-slate-900/95 backdrop-blur-xl border-t border-white/10 shadow-[0_-4px_20px_rgba(0,0,0,0.5)]"
+            style={{ paddingBottom: "calc(0.5rem + env(safe-area-inset-bottom, 0px))" }}
+          >
+            <div className="flex items-center justify-around px-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setOverlayUrl(null)}
+                className={`flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-xl transition-colors ${
+                  !overlayUrl ? "text-pink-400" : "text-gray-400 hover:text-pink-300"
+                }`}
+              >
+                <span className="text-lg">🎯</span>
+                <span className="text-[9px] font-black whitespace-nowrap">{t("nav_standby")}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setOverlayUrl("/host/missions")}
+                className={`flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-xl transition-colors ${
+                  overlayUrl === "/host/missions" ? "text-purple-400" : "text-gray-400 hover:text-purple-300"
+                }`}
+              >
+                <span className="text-lg">🏆</span>
+                <span className="text-[9px] font-black whitespace-nowrap">{t("nav_missions")}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setOverlayUrl("/friends")}
+                className={`flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-xl transition-colors ${
+                  overlayUrl === "/friends" ? "text-green-400" : "text-gray-400 hover:text-green-300"
+                }`}
+              >
+                <span className="text-lg">👥</span>
+                <span className="text-[9px] font-black whitespace-nowrap">{t("nav_friends")}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setOverlayUrl("/profile")}
+                className={`flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-xl transition-colors ${
+                  overlayUrl === "/profile" ? "text-pink-400" : "text-gray-400 hover:text-pink-300"
+                }`}
+              >
+                <span className="text-lg">👤</span>
+                <span className="text-[9px] font-black whitespace-nowrap">{t("nav_profile")}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setOverlayUrl("/live")}
+                className={`flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-xl transition-colors ${
+                  overlayUrl === "/live" ? "text-purple-400" : "text-gray-400 hover:text-purple-300"
+                }`}
+              >
+                <span className="text-lg">📺</span>
+                <span className="text-[9px] font-black whitespace-nowrap">{t("nav_live")}</span>
+              </button>
+            </div>
+          </div>
+        )}
+
         {overlayUrl && (
           <div className="fixed inset-0 z-[100] bg-gray-900 flex flex-col">
             <div
-              className="bg-gray-800 px-3 pb-3 flex items-center justify-between border-b border-gray-700 shadow"
+              className="bg-slate-800 px-3 pb-3 flex items-center justify-between border-b border-slate-700 shadow"
               style={{ paddingTop: "calc(0.75rem + env(safe-area-inset-top, 24px))" }}
             >
               <button type="button" onClick={() => window.history.back()}
@@ -670,6 +854,7 @@ export default function HostPortal() {
                   : overlayUrl === "/profile" ? t("overlay_profile")
                   : overlayUrl === "/friends" ? t("overlay_friends")
                   : overlayUrl === "/host/missions" ? t("overlay_missions")
+                  : overlayUrl === "/live" ? t("overlay_live")
                   : ""}
               </span>
             </div>

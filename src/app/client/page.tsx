@@ -7,6 +7,7 @@ import { useSequentialRoomConnectDisconnect } from "@livekit/components-react";
 import { supabase } from "../../utils/supabaseClient";
 import AdminGateLogo from "../../components/AdminGateLogo";
 import HeroAnimation from "../../components/HeroAnimation";
+import AnimatedBackground from "../../components/AnimatedBackground";
 import { authedFetch } from "../../utils/authedFetch";
 import { useLang } from "../../i18n";
 
@@ -22,36 +23,6 @@ const GIFT_PALETTE = [
   { bg: "bg-orange-500", sh: "#9a3412" },
   { bg: "bg-pink-600",   sh: "#9d174d" },
 ];
-
-const BG_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400">
-<defs>
-<linearGradient id="a" x1="0%" y1="0%" x2="100%" y2="100%">
-<stop offset="0%" stop-color="#60a5fa"/><stop offset="100%" stop-color="#a78bfa"/>
-</linearGradient>
-<linearGradient id="b" x1="0%" y1="0%" x2="100%" y2="100%">
-<stop offset="0%" stop-color="#f472b6"/><stop offset="100%" stop-color="#a855f7"/>
-</linearGradient>
-</defs>
-<g opacity="0.35">
-<circle cx="130" cy="150" r="45" fill="url(#a)"/>
-<path d="M40 400 C40 280 80 220 130 220 C180 220 220 280 220 400 Z" fill="url(#a)"/>
-</g>
-<g opacity="0.35">
-<circle cx="470" cy="150" r="45" fill="url(#b)"/>
-<path d="M380 400 C380 280 420 220 470 220 C520 220 560 280 560 400 Z" fill="url(#b)"/>
-</g>
-<g opacity="0.5">
-<rect x="250" y="80" width="100" height="55" rx="22" fill="#ffffff"/>
-<circle cx="280" cy="108" r="5" fill="#60a5fa"/><circle cx="300" cy="108" r="5" fill="#60a5fa"/><circle cx="320" cy="108" r="5" fill="#60a5fa"/>
-</g>
-<g opacity="0.45">
-<rect x="260" y="160" width="85" height="50" rx="20" fill="#ffffff"/>
-<rect x="278" y="175" width="50" height="5" rx="2.5" fill="#f472b6"/>
-<rect x="278" y="188" width="35" height="5" rx="2.5" fill="#f472b6"/>
-</g>
-</svg>`;
-
-const BG_URL = `url("data:image/svg+xml;utf8,${encodeURIComponent(BG_SVG)}")`;
 
 interface Gift { id: string; name: string; icon: string; cost_coins: number; }
 interface FeaturedHost {
@@ -549,55 +520,19 @@ export default function ClientPortal() {
 
   return (
     <main className="flex flex-col items-center justify-start min-h-screen text-white select-none overflow-x-hidden w-full relative">
-      {/* ================ خلفية معبّرة ================ */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden -z-0">
-        <div className="absolute inset-0 bg-gradient-to-br from-slate-950 via-[#0a0e1a] to-slate-950" />
+      <AnimatedBackground />
 
-        <div
-          className="absolute -top-40 -right-32 w-[420px] h-[420px] rounded-full bg-blue-600/30 blur-[110px] animate-pulse"
-          style={{ animationDuration: "8s" }}
-        />
-        <div
-          className="absolute top-1/3 -left-32 w-[380px] h-[380px] rounded-full bg-fuchsia-600/25 blur-[110px] animate-pulse"
-          style={{ animationDuration: "10s" }}
-        />
-        <div className="absolute -bottom-40 left-1/2 -translate-x-1/2 w-[450px] h-[450px] rounded-full bg-purple-600/20 blur-[110px]" />
-
-        <div
-          className="absolute inset-0 opacity-[0.12]"
-          style={{
-            backgroundImage: "radial-gradient(circle, rgba(255,255,255,0.5) 1px, transparent 1px)",
-            backgroundSize: "28px 28px",
-          }}
-        />
-
-        <div
-          className="absolute inset-0"
-          style={{
-            backgroundImage: BG_URL,
-            backgroundRepeat: "no-repeat",
-            backgroundPosition: "center bottom",
-            backgroundSize: "min(90vw, 700px) auto",
-            opacity: 0.55,
-          }}
-        />
-
-        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
-      </div>
-
-      {/* ================ الشريط العلوي المبسّط ================ */}
+      {/* الشريط العلوي */}
       <div
         className="relative z-20 w-full bg-slate-900/85 backdrop-blur-xl border-b border-white/10 shadow-[0_4px_20px_rgba(0,0,0,0.5)]"
         style={{ paddingTop: "calc(0.75rem + env(safe-area-inset-top, 24px))" }}
       >
         <div className="px-3 md:px-4 pb-3 md:pb-4 flex items-center justify-between gap-2">
-          {/* الرصيد */}
           <div className="flex items-center gap-1.5 bg-gradient-to-br from-yellow-900/40 to-yellow-950/70 px-3 py-2 rounded-xl border border-yellow-500/50 shadow-inner">
             <span className="text-lg md:text-xl">🪙</span>
             <span className="text-sm md:text-lg font-black text-yellow-300">{wallet?.balance_coins || 0}</span>
           </div>
 
-          {/* زر الشحن البارز */}
           <button
             type="button"
             onClick={() => setOverlayUrl("/store")}
@@ -610,7 +545,7 @@ export default function ClientPortal() {
         </div>
       </div>
 
-      {/* ================ المحتوى ================ */}
+      {/* المحتوى */}
       {!token ? (
         <div className="relative z-10 w-full max-w-md flex flex-col items-center gap-4 px-4 pt-6 pb-28">
           {onlineCount > 0 && (
@@ -622,7 +557,7 @@ export default function ClientPortal() {
             </div>
           )}
 
-          <h1 className="text-2xl md:text-3xl font-black bg-gradient-to-r from-violet-400 via-fuchsia-400 to-blue-400 bg-clip-text text-transparent text-center drop-shadow-[0_4px_18px_rgba(139,92,246,0.4)]">
+          <h1 className="text-2xl md:text-3xl font-black bg-gradient-to-r from-violet-400 via-fuchsia-400 to-blue-400 bg-clip-text text-transparent text-center">
             Mawlaty | {t("app_arabic")}
           </h1>
 
@@ -685,13 +620,11 @@ export default function ClientPortal() {
             </>
           ) : (
             <>
-              {/* ================ تفضيلات البحث كـ Chips ================ */}
               <div className="w-full flex flex-col gap-2.5 bg-slate-900/60 backdrop-blur-sm p-3 rounded-2xl border border-blue-500/40 shadow-[0_0_30px_rgba(59,130,246,0.15)]">
                 <p className="text-[10px] text-blue-200 font-black text-center">
                   {t("filters_title")}
                 </p>
 
-                {/* دولة */}
                 <div>
                   <p className="flex items-center gap-1 text-[10px] text-gray-300 font-bold mb-1.5">
                     <span>🌍</span> {t("filter_country")}
@@ -708,7 +641,6 @@ export default function ClientPortal() {
                   </div>
                 </div>
 
-                {/* لغة */}
                 <div>
                   <p className="flex items-center gap-1 text-[10px] text-gray-300 font-bold mb-1.5">
                     <span>🗣️</span> {t("filter_language")}
@@ -726,7 +658,6 @@ export default function ClientPortal() {
                 </div>
               </div>
 
-              {/* زر المطابقة (مُعرّب) */}
               <button onClick={startMatching} disabled={isMatching}
                 className="mt-3 w-full px-12 py-6 bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 rounded-2xl hover:from-blue-500 hover:via-indigo-500 hover:to-purple-500 disabled:opacity-50 font-black text-2xl shadow-[0_10px_0_#1e3a8a,0_15px_40px_rgba(59,130,246,0.6)] active:shadow-[0_0px_0_#1e3a8a,0_4px_10px_rgba(59,130,246,0.25)] active:translate-y-[10px] transition-all">
                 {isMatching ? t("find_match_searching") : t("find_match_btn")}
@@ -780,7 +711,6 @@ export default function ClientPortal() {
                 </div>
               )}
 
-              {/* ================ آخر المحادثات ================ */}
               <div className="w-full mt-4">
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="text-base font-black text-white flex items-center gap-2">
@@ -961,7 +891,7 @@ export default function ClientPortal() {
         </div>
       )}
 
-      {/* ================ الشريط السفلي ================ */}
+      {/* الشريط السفلي */}
       {!token && (
         <div
           className="fixed bottom-0 left-0 right-0 z-40 bg-slate-900/95 backdrop-blur-xl border-t border-white/10 shadow-[0_-4px_20px_rgba(0,0,0,0.5)]"
@@ -1003,11 +933,13 @@ export default function ClientPortal() {
 
             <button
               type="button"
-              disabled
-              className="flex flex-col items-center gap-0.5 px-4 py-1.5 rounded-xl text-gray-600 opacity-50 cursor-not-allowed"
+              onClick={() => setOverlayUrl("/live")}
+              className={`flex flex-col items-center gap-0.5 px-4 py-1.5 rounded-xl transition-colors ${
+                overlayUrl === "/live" ? "text-purple-400" : "text-gray-400 hover:text-purple-300"
+              }`}
             >
               <span className="text-xl">📺</span>
-              <span className="text-[10px] font-black">{t("nav_live_soon")}</span>
+              <span className="text-[10px] font-black">{t("nav_live")}</span>
             </button>
           </div>
         </div>
@@ -1026,6 +958,7 @@ export default function ClientPortal() {
             <span className="text-sm text-gray-300 font-bold">
               {overlayUrl === "/store" ? t("overlay_store")
                 : overlayUrl === "/profile" ? t("overlay_profile")
+                : overlayUrl === "/live" ? t("overlay_live")
                 : t("overlay_friends")}
             </span>
           </div>

@@ -10,13 +10,11 @@ export default function HomePage() {
 
   return (
     <main className="min-h-screen w-full overflow-x-hidden bg-gradient-to-b from-black via-slate-950 to-neutral-950 text-white flex flex-col items-center justify-between px-4 py-6 select-none relative">
-      {/* خلفية خفيفة — بدون نبض */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute -top-32 -right-24 w-72 h-72 rounded-full bg-blue-600/15 blur-3xl" />
         <div className="absolute -bottom-32 -left-24 w-72 h-72 rounded-full bg-fuchsia-600/15 blur-3xl" />
       </div>
 
-      {/* ================ رأس الصفحة ================ */}
       <div className="relative w-full max-w-md text-center mt-1">
         <HeroAnimation />
 
@@ -39,9 +37,7 @@ export default function HomePage() {
         </p>
       </div>
 
-      {/* ================ كروت أفقية أنحف ================ */}
       <div className="relative w-full max-w-md flex flex-col gap-2.5 my-5">
-        {/* بطاقة بدء المطابقة */}
         <Link
           href="/client"
           className="group relative overflow-hidden flex items-center gap-3 p-3 rounded-xl border border-blue-400/40 bg-gradient-to-r from-blue-700/80 via-blue-800/70 to-indigo-900/85 shadow-[0_4px_0_#1e3a8a,0_6px_14px_rgba(0,0,0,0.45)] active:translate-y-[3px] active:shadow-[0_1px_0_#1e3a8a,0_2px_6px_rgba(0,0,0,0.3)] transition-all duration-150 hover:border-blue-300/70"
@@ -62,7 +58,6 @@ export default function HomePage() {
           <span className="flex-shrink-0 text-blue-300/70 text-lg">←</span>
         </Link>
 
-        {/* بطاقة بوابة المضيفات */}
         <Link
           href="/host"
           className="group relative overflow-hidden flex items-center gap-3 p-3 rounded-xl border border-pink-400/50 bg-gradient-to-r from-pink-700/80 via-fuchsia-800/70 to-purple-900/85 shadow-[0_4px_0_#831843,0_6px_14px_rgba(0,0,0,0.45)] active:translate-y-[3px] active:shadow-[0_1px_0_#831843,0_2px_6px_rgba(0,0,0,0.3)] transition-all duration-150 hover:border-pink-300/70"
@@ -83,14 +78,13 @@ export default function HomePage() {
           <span className="flex-shrink-0 text-pink-300/70 text-lg">←</span>
         </Link>
 
-        {/* تلميح الحساب */}
         <p className="text-[11px] text-slate-500 text-center mt-1">
           {t("have_account_hint")}
         </p>
       </div>
 
-      {/* ================ تذييل الصفحة — شروط + خصوصية + +18 ================ */}
-      <div className="relative text-center pb-1 space-y-1.5 max-w-xs mx-auto">
+      {/* تذييل — شروط + خصوصية فقط (بدون +18) */}
+      <div className="relative text-center pb-1 space-y-1 max-w-xs mx-auto">
         <p className="text-[10px] text-slate-500 leading-relaxed">
           {t("terms_prefix")}{" "}
           <Link href="/terms" className="text-slate-400 underline hover:text-slate-300">
@@ -101,9 +95,6 @@ export default function HomePage() {
           <Link href="/privacy" className="text-slate-400 underline hover:text-slate-300">
             {t("privacy_link")}
           </Link>
-        </p>
-        <p className="text-[10px] text-amber-500/80 font-bold">
-          {t("age_notice")}
         </p>
         <p className="text-[10px] text-slate-700">
           {t("all_rights")}

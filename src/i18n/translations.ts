@@ -28,7 +28,6 @@ const ar = {
   terms_link: "الشروط والأحكام",
   privacy_link: "سياسة الخصوصية",
   and_conjunction: "و",
-  age_notice: "+18 — للمستخدمين البالغين فقط",
   have_account_hint: "لديك حساب؟ اختر بوابتك لتسجيل الدخول",
   all_rights: "Mawlaty | مولاتي — جميع الحقوق محفوظة",
 
@@ -95,6 +94,7 @@ const ar = {
   overlay_profile: "الملف الشخصي",
   overlay_friends: "الأصدقاء",
   overlay_missions: "المهام",
+  overlay_live: "البث المباشر",
 
   // === Host portal ===
   withdrawable_balance: "قابل للسحب",
@@ -115,11 +115,16 @@ const ar = {
   standby_btn: "دخول في وضع الاستعداد",
   standby_btn_connecting: "جاري الاتصال...",
   standby_online_label: "وضع الاستعداد",
-  standby_online_msg: "📡 أنتِ متصلة... بانتظار اتصال زبون",
+  standby_online_msg: "📡 أنتِ متصلة... بانتظار اتصال",
   standby_cancel: "إيقاف الاستعداد",
   end_call: "إنهاء المكالمة",
-  client_fallback: "زبون",
+  client_fallback: "مستخدم",
   host_logout_btn: "تسجيل خروج",
+
+  // === Host recent calls ===
+  host_recent_calls_title: "آخر المكالمات",
+  host_recent_calls_empty: "لم تجري أي مكالمات بعد",
+  host_recent_calls_empty_sub: "ستظهر هنا آخر المكالمات التي أجريتها",
 
   // === Profile ===
   profile_title: "ملفي الشخصي",
@@ -227,7 +232,7 @@ const ar = {
   face_verify_fail: "فشل تشغيل الكاميرا أو نموذج التحقق",
   face_verify_note: "تتم المعالجة داخل جهازك ولا يُرسل الفيديو إلى أي خادم. هذه موافقة مبدئية فقط وتحتاج موافقة الإدارة النهائية.",
 
-  // === Server errors (translated client-side) ===
+  // === Server errors ===
   srv_insufficient_for_gift: "رصيدك غير كافٍ لإرسال هذه الهدية",
   srv_invalid_gift: "هدية غير صالحة",
   srv_no_active_session: "لا توجد جلسة نشطة",
@@ -243,7 +248,7 @@ const ar = {
   srv_partner_offline: "هذا الشخص غير متصل الآن",
   srv_partner_busy: "هذا الشخص في مكالمة حالية",
   srv_same_role: "يجب أن يكون الطرف الآخر من نوع مختلف",
-  srv_client_insufficient: "رصيد الزبون غير كافٍ",
+  srv_client_insufficient: "رصيد الطرف الآخر غير كافٍ",
 
   // === UI improvements ===
   hosts_online_now: "مضيفة متصلة الآن",
@@ -267,9 +272,18 @@ const ar = {
 
   // === Bottom navigation ===
   nav_match: "المطابقة",
+  nav_standby: "الاستعداد",
+  nav_missions: "المهام",
   nav_friends: "الأصدقاء",
   nav_profile: "الملف",
-  nav_live_soon: "البث قريبًا",
+  nav_live: "البث",
+
+  // === Live ===
+  live_title: "البث المباشر",
+  live_soon: "قريبًا",
+  live_desc: "خدمة البث المباشر قيد التجهيز. ستتمكن قريبًا من مشاهدة وبث المحتوى المباشر!",
+  live_notify_btn: "أعلمني عند الإطلاق",
+  live_notify_sent: "شكرًا! سنعلمك عند الإطلاق 🎉",
 } as const;
 
 const en: Record<keyof typeof ar, string> = {
@@ -302,7 +316,6 @@ const en: Record<keyof typeof ar, string> = {
   terms_link: "Terms & Conditions",
   privacy_link: "Privacy Policy",
   and_conjunction: "and",
-  age_notice: "18+ — For adults only",
   have_account_hint: "Already have an account? Choose your portal to sign in",
   all_rights: "Mawlaty — All rights reserved",
 
@@ -369,6 +382,7 @@ const en: Record<keyof typeof ar, string> = {
   overlay_profile: "Profile",
   overlay_friends: "Friends",
   overlay_missions: "Missions",
+  overlay_live: "Live",
 
   // === Host portal ===
   withdrawable_balance: "Withdrawable",
@@ -389,11 +403,16 @@ const en: Record<keyof typeof ar, string> = {
   standby_btn: "Enter standby mode",
   standby_btn_connecting: "Connecting...",
   standby_online_label: "Standby mode",
-  standby_online_msg: "📡 You're online... waiting for a client",
+  standby_online_msg: "📡 You're online... waiting for a call",
   standby_cancel: "Stop standby",
   end_call: "End call",
-  client_fallback: "Client",
+  client_fallback: "User",
   host_logout_btn: "Sign out",
+
+  // === Host recent calls ===
+  host_recent_calls_title: "Recent calls",
+  host_recent_calls_empty: "No calls yet",
+  host_recent_calls_empty_sub: "Your recent calls will appear here",
 
   // === Profile ===
   profile_title: "My Profile",
@@ -517,7 +536,7 @@ const en: Record<keyof typeof ar, string> = {
   srv_partner_offline: "This person is offline",
   srv_partner_busy: "This person is in a call",
   srv_same_role: "Partner must have a different role",
-  srv_client_insufficient: "Client balance insufficient",
+  srv_client_insufficient: "Other party balance insufficient",
 
   // === UI improvements ===
   hosts_online_now: "hosts online now",
@@ -541,9 +560,18 @@ const en: Record<keyof typeof ar, string> = {
 
   // === Bottom navigation ===
   nav_match: "Match",
+  nav_standby: "Standby",
+  nav_missions: "Missions",
   nav_friends: "Friends",
   nav_profile: "Profile",
-  nav_live_soon: "Live soon",
+  nav_live: "Live",
+
+  // === Live ===
+  live_title: "Live Streaming",
+  live_soon: "Coming soon",
+  live_desc: "Live streaming service is being prepared. Soon you'll be able to watch and broadcast live content!",
+  live_notify_btn: "Notify me when it launches",
+  live_notify_sent: "Thanks! We'll let you know when it launches 🎉",
 };
 
 export const translations = { ar, en };
