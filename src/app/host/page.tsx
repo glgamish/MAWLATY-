@@ -6,6 +6,7 @@ import { Room, RoomEvent, Track, RemoteTrack } from "livekit-client";
 import { useSequentialRoomConnectDisconnect } from "@livekit/components-react";
 import { supabase } from "../../utils/supabaseClient";
 import AdminGateLogo from "../../components/AdminGateLogo";
+import HeroAnimation from "../../components/HeroAnimation";
 import HostFaceVerify from "../../components/HostFaceVerify";
 import { BeautyVideoProcessor, BeautyPreset } from "../../utils/beautyProcessor";
 import { authedFetch } from "../../utils/authedFetch";
@@ -393,12 +394,15 @@ export default function HostPortal() {
         }}
       >
         <div className="w-full max-w-sm my-auto flex flex-col items-center">
-          <div className="w-full flex justify-start mb-4">
+          <div className="w-full flex justify-start mb-2">
             <button type="button" onClick={() => router.push("/")}
               className="text-sm bg-gray-800 hover:bg-gray-700 border border-gray-700 px-4 py-2 rounded-lg font-bold">
               {t("back_to_portal")}
             </button>
           </div>
+
+          <HeroAnimation compact />
+
           <AdminGateLogo text={`Mawlaty | ${t("app_arabic")}`} colorClass="text-pink-400" />
           <div className="w-full max-w-sm bg-gray-800/90 backdrop-blur rounded-2xl shadow-2xl border border-pink-500/30 overflow-hidden">
             <div className="flex">
