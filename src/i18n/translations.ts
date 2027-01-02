@@ -71,7 +71,7 @@ const ar = {
   anonymous_user: "مستخدم مجهول",
   hobbies_label: "الهوايات:",
   hobbies_unknown: "غير محدد",
-  you_label: "You",
+  you_label: "أنت",                        // ✅ كان "You"
   switch_view: "🔄 تبديل",
   cam_off: "إيقاف الكاميرا",
   cam_on: "تشغيل الكاميرا",
@@ -86,7 +86,7 @@ const ar = {
   gifts_loading: "جاري تحميل الهدايا...",
   gift_failed: "فشل الإرسال:",
   connection_error: "حدث خطأ في الاتصال",
-  disconnect_btn: "Disconnect",
+  disconnect_btn: "قطع الاتصال",           // ✅ كان "Disconnect"
   camera_blocked: "متصفحك يمنع الوصول للكاميرا. يرجى استخدام HTTPS.",
   problem_reason: "سبب المشكلة:",
   error_prefix: "عذراً:",
@@ -181,6 +181,7 @@ const ar = {
   missions_title: "🎯 مهام المضيفة",
   missions_daily: "المهام اليومية",
   missions_weekly: "المهام الأسبوعية",
+  missions_streak: "مهام السلسلة",         // ✅ جديد
   missions_claim: "استلام المكافأة",
   missions_claiming: "جاري المطالبة...",
   missions_claimed: "تم الاستلام ✅",
@@ -249,6 +250,13 @@ const ar = {
   srv_partner_busy: "هذا الشخص في مكالمة حالية",
   srv_same_role: "يجب أن يكون الطرف الآخر من نوع مختلف",
   srv_client_insufficient: "رصيد الطرف الآخر غير كافٍ",
+  // ✅ 6 مفاتيح جديدة
+  srv_unauthorized: "انتهت الجلسة، يرجى تسجيل الدخول مرة أخرى",
+  srv_session_expired: "انتهت صلاحية الجلسة",
+  srv_already_applied: "لقد تقدمت بطلب سابقًا",
+  srv_face_verify_failed: "فشل التحقق من الوجه",
+  srv_server_error: "خطأ في الخادم، حاول لاحقًا",
+  srv_network_error: "تعذر الاتصال بالخادم",
 
   // === UI improvements ===
   hosts_online_now: "مضيفة متصلة الآن",
@@ -469,6 +477,7 @@ const en: Record<keyof typeof ar, string> = {
   missions_title: "🎯 Host Missions",
   missions_daily: "Daily missions",
   missions_weekly: "Weekly missions",
+  missions_streak: "Streak missions",       // ✅ جديد
   missions_claim: "Claim reward",
   missions_claiming: "Claiming...",
   missions_claimed: "Claimed ✅",
@@ -537,6 +546,13 @@ const en: Record<keyof typeof ar, string> = {
   srv_partner_busy: "This person is in a call",
   srv_same_role: "Partner must have a different role",
   srv_client_insufficient: "Other party balance insufficient",
+  // ✅ 6 مفاتيح جديدة
+  srv_unauthorized: "Session expired, please sign in again",
+  srv_session_expired: "Session expired",
+  srv_already_applied: "You have already applied",
+  srv_face_verify_failed: "Face verification failed",
+  srv_server_error: "Server error, try again later",
+  srv_network_error: "Network error",
 
   // === UI improvements ===
   hosts_online_now: "hosts online now",

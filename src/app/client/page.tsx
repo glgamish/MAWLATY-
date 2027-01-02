@@ -114,23 +114,25 @@ export default function ClientPortal() {
   }, [wantCountry, wantLanguage]);
 
   useEffect(() => {
-    if (!API_URL) return;
     (async () => {
       try {
         const res = await fetch(`${API_URL}/api/gifts`);
-        const data = await res.json();
+        if (!res.ok) return;
+        const data = await res.json().catch(() => ({}));
         if (Array.isArray(data?.gifts)) setGifts(data.gifts);
       } catch (e) { console.error("gifts fetch error:", e); }
     })();
   }, [API_URL]);
 
   useEffect(() => {
-    if (!session?.user?.id || token || !API_URL) return;
+    if (!session?.user?.id || token) return;
     let cancelled = false;
     const load = async () => {
       try {
         const res = await authedFetch(`${API_URL}/api/hosts/stats`);
-        const data = await res.json();
+        if (cancelled) return;
+        if (!res.ok) return;
+        const data = await res.json().catch(() => ({}));
         if (cancelled) return;
         setOnlineCount(data.onlineCount || 0);
         setFeaturedHosts(Array.isArray(data.topHosts) ? data.topHosts : []);
@@ -139,18 +141,23 @@ export default function ClientPortal() {
     load();
     const int = setInterval(load, 30000);
     return () => { cancelled = true; clearInterval(int); };
-  }, [session, token, API_URL]);
+  }, [session?.user?.id, token, API_URL]);
 
   useEffect(() => {
-    if (!session?.user?.id || token || !API_URL) return;
+    if (!session?.user?.id || token) return;
+    let cancelled = false;
     (async () => {
       try {
         const res = await authedFetch(`${API_URL}/api/recent-matches`);
-        const data = await res.json();
+        if (cancelled) return;
+        if (!res.ok) return;
+        const data = await res.json().catch(() => ({}));
+        if (cancelled) return;
         setRecentMatches(Array.isArray(data.matches) ? data.matches : []);
       } catch (e) { console.error("recent matches error:", e); }
     })();
-  }, [session, token, API_URL]);
+    return () => { cancelled = true; };
+  }, [session?.user?.id, token, API_URL]);
 
   const hideOldOverlayButton = (doc: Document) => {
     const hide = () => {
@@ -202,68 +209,93 @@ export default function ClientPortal() {
     return () => subscription.unsubscribe();
   }, []);
 
+  // ✅ fetchWallet مع try/catch
   const fetchWallet = async (userId: string) => {
-    const { data, error } = await supabase.from("wallets").select("*").eq("user_id", userId).maybeSingle();
-    if (data) {
-      setWallet(data);
-      if (data.role === "host") { router.push("/host"); return; }
-      if (data.role === "admin") { router.push("/admin"); return; }
-    } else if (!error) {
-      const { data: newWallet } = await supabase
+    try {
+      const { data, error } = await supabase
         .from("wallets")
-        .insert([{ user_id: userId, balance_coins: 1000, role: "user" }])
-        .select().single();
-      if (newWallet) setWallet(newWallet);
+        .select("*")
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (data) {
+        setWallet(data);
+        if (data.role === "host") { router.push("/host"); return; }
+        if (data.role === "admin") { router.push("/admin"); return; }
+      } else if (!error) {
+        const { data: newWallet } = await supabase
+          .from("wallets")
+          .insert([{ user_id: userId, balance_coins: 1000, role: "user" }])
+          .select()
+          .single();
+        if (newWallet) setWallet(newWallet);
+      }
+    } catch (e) {
+      console.error("[fetchWallet] failed:", e);
+    } finally {
+      setIsAuthLoading(false);
     }
-    setIsAuthLoading(false);
   };
 
   useEffect(() => {
-    if (partnerId) {
-      const fetchProfileAndStatus = async () => {
-        const { data: profile } = await supabase.from("profiles").select("*").eq("id", partnerId).single();
+    if (!partnerId) return;
+    const fetchProfileAndStatus = async () => {
+      try {
+        const { data: profile } = await supabase
+          .from("profiles").select("*").eq("id", partnerId).single();
         setPartnerProfile(profile);
         if (session?.user?.id) {
-          const { data: friendship } = await supabase.from("friends").select("status")
+          const { data: friendship } = await supabase
+            .from("friends").select("status")
             .or(`and(user_id.eq.${session.user.id},friend_id.eq.${partnerId}),and(user_id.eq.${partnerId},friend_id.eq.${session.user.id})`)
             .maybeSingle();
-          if (friendship) setFriendStatus(friendship.status);
-          else setFriendStatus("none");
+          setFriendStatus(friendship ? friendship.status : "none");
         }
-      };
-      fetchProfileAndStatus();
-    }
-  }, [partnerId, session]);
+      } catch (e) { console.error("[partner profile] failed:", e); }
+    };
+    fetchProfileAndStatus();
+  }, [partnerId, session?.user?.id]);
 
   const handleAddFriend = async () => {
     if (!session?.user?.id || !partnerId) return;
     try {
-      const { error } = await supabase.from("friends")
+      const { error } = await supabase
+        .from("friends")
         .insert([{ user_id: session.user.id, friend_id: partnerId, status: "pending" }]);
       if (error) {
         if (error.code === "23505") alert(t("add_friend_exists"));
         else throw error;
-      } else { alert(t("add_friend_sent")); setFriendStatus("pending"); }
-    } catch { alert(t("add_friend_error")); }
+      } else {
+        alert(t("add_friend_sent"));
+        setFriendStatus("pending");
+      }
+    } catch {
+      alert(t("add_friend_error"));
+    }
   };
 
+  // ✅ Polling مع إلغاء
   useEffect(() => {
-    let interval: NodeJS.Timeout;
-    if (isWaiting && session?.user?.id) {
-      interval = setInterval(async () => {
-        try {
-          const res = await authedFetch(`${API_URL}/api/status/${session.user.id}`);
-          const data = await res.json();
-          if (data.matched) {
-            setToken(data.token); setRoomName(data.roomName); setLivekitUrl(data.url);
-            setIsWaiting(false);
-            if (data.partnerId) setPartnerId(data.partnerId);
-          }
-        } catch (err) { console.error("Polling error", err); }
-      }, 3000);
-    }
-    return () => clearInterval(interval);
-  }, [isWaiting, session, API_URL]);
+    if (!isWaiting || !session?.user?.id) return;
+    let cancelled = false;
+    const userId = session.user.id;
+    const interval = setInterval(async () => {
+      if (cancelled) return;
+      try {
+        const res = await authedFetch(`${API_URL}/api/status/${userId}`);
+        if (cancelled) return;
+        const data = await res.json().catch(() => ({}));
+        if (cancelled) return;
+        if (data.matched) {
+          setToken(data.token);
+          setRoomName(data.roomName);
+          setLivekitUrl(data.url);
+          setIsWaiting(false);
+          if (data.partnerId) setPartnerId(data.partnerId);
+        }
+      } catch (err) { console.error("Polling error", err); }
+    }, 3000);
+    return () => { cancelled = true; clearInterval(interval); };
+  }, [isWaiting, session?.user?.id, API_URL]);
 
   useEffect(() => {
     if (!token || !roomName || !session?.user?.id) return;
@@ -273,7 +305,7 @@ export default function ClientPortal() {
       }).catch(() => {});
     }, 30000);
     return () => clearInterval(beat);
-  }, [token, roomName, session, API_URL]);
+  }, [token, roomName, session?.user?.id, API_URL]);
 
   useEffect(() => {
     if (!token || !livekitUrl) return;
@@ -339,7 +371,9 @@ export default function ClientPortal() {
         if (error) throw error;
         if (data.user) {
           await supabase.from("profiles").upsert({
-            id: data.user.id, username: username.trim(), updated_at: new Date().toISOString(),
+            id: data.user.id,
+            username: username.trim(),
+            updated_at: new Date().toISOString(),
           });
         }
         alert(t("auth_signup_success"));
@@ -360,14 +394,21 @@ export default function ClientPortal() {
           wantLanguage: wantLanguage || undefined,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(translateServerError(data.error) || "Failed to match");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(translateServerError(data?.error) || "Failed to match");
       if (data.matched) {
-        setToken(data.token); setRoomName(data.roomName); setLivekitUrl(data.url);
+        setToken(data.token);
+        setRoomName(data.roomName);
+        setLivekitUrl(data.url);
         if (data.partnerId) setPartnerId(data.partnerId);
-      } else { setIsWaiting(true); }
-    } catch (err: any) { alert(`${t("error_prefix")} ${err.message}`); }
-    finally { setIsMatching(false); }
+      } else {
+        setIsWaiting(true);
+      }
+    } catch (err: any) {
+      alert(`${t("error_prefix")} ${err.message}`);
+    } finally {
+      setIsMatching(false);
+    }
   };
 
   const cancelWaiting = async () => {
@@ -393,13 +434,15 @@ export default function ClientPortal() {
       const res = await authedFetch(`${API_URL}/api/match/direct`, {
         method: "POST", body: JSON.stringify({ partnerId: targetPartnerId }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        alert(translateServerError(data.error) || t("error"));
+        alert(translateServerError(data?.error) || t("error"));
         return;
       }
       if (data.matched) {
-        setToken(data.token); setRoomName(data.roomName); setLivekitUrl(data.url);
+        setToken(data.token);
+        setRoomName(data.roomName);
+        setLivekitUrl(data.url);
         setPartnerId(targetPartnerId);
       }
     } catch (err: any) {
@@ -409,17 +452,27 @@ export default function ClientPortal() {
     }
   };
 
+  // ✅ try/catch لـ toggle
   const toggleCamera = async () => {
     if (!room) return;
-    await room.localParticipant.setCameraEnabled(!cameraOn);
-    setCameraOn(!cameraOn);
+    try {
+      await room.localParticipant.setCameraEnabled(!cameraOn);
+      setCameraOn(!cameraOn);
+    } catch (e) {
+      console.error("toggleCamera failed:", e);
+    }
   };
   const toggleMic = async () => {
     if (!room) return;
-    await room.localParticipant.setMicrophoneEnabled(!micOn);
-    setMicOn(!micOn);
+    try {
+      await room.localParticipant.setMicrophoneEnabled(!micOn);
+      setMicOn(!micOn);
+    } catch (e) {
+      console.error("toggleMic failed:", e);
+    }
   };
 
+  // ✅ sendGift يفحص res.ok ويتعامل مع non-JSON
   const sendGift = async (giftId: string, icon: string) => {
     if (!roomName) return;
     playGiftSound();
@@ -427,13 +480,17 @@ export default function ClientPortal() {
       const res = await authedFetch(`${API_URL}/api/gift`, {
         method: "POST", body: JSON.stringify({ roomName, giftId }),
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.success) {
         const payload = JSON.stringify({ type: "gift", icon: data.icon || icon });
         room.localParticipant.publishData(new TextEncoder().encode(payload), { reliable: true });
         if (session?.user?.id) fetchWallet(session.user.id);
-      } else alert(`${t("gift_failed")} ${translateServerError(data.error) || t("error")}`);
-    } catch { alert(t("connection_error")); }
+      } else {
+        alert(`${t("gift_failed")} ${translateServerError(data?.error) || t("error")}`);
+      }
+    } catch {
+      alert(t("connection_error"));
+    }
   };
 
   const handleDisconnect = async () => {
@@ -445,9 +502,11 @@ export default function ClientPortal() {
         if (session?.user?.id) fetchWallet(session.user.id);
       } catch (err) { console.error(err); }
     }
-    disconnect(); setToken(null); setRoomName(null); setLivekitUrl(null);
+    disconnect();
+    setToken(null); setRoomName(null); setLivekitUrl(null);
     setPartnerId(null); setPartnerProfile(null); setFriendStatus("none");
     setIsLocalMain(false);
+    // recentMatches effect سيعاد تشغيله تلقائيًا لأن token أصبح null
   };
 
   if (isAuthLoading) {
